@@ -27,17 +27,22 @@ function getSource(interfaces, iface) {
     address.mac && address.mac !== '00:00:00:00:00:00')
 }
 
-function onSubnet(ip, source, interfaces) {
+function destinationError(ip, source, interfaces, routed) {
   const address = ipv4(ip)
   const mask = ipv4(source.netmask)
   const network = ipv4(source.address) & mask
   const broadcast = network | ~mask
-  return (address & mask) === network && address !== network && address !== broadcast &&
-    !Object.values(interfaces).some(addresses => addresses?.some(local => local.address === ip))
+  if (Object.values(interfaces).some(addresses => addresses?.some(local => local.address === ip))) return 'invalid'
+  if ((address & mask) === network) return address === network || address === broadcast ? 'invalid' : null
+  // Keep remote subnet boundaries and every non-approved destination out.
+  if (routed !== true) return 'subnet'
+  return (address & 255) === 0 || (address & 255) === 255 ? 'invalid' : null
 }
 
 function classify(error, phase) {
-  if (transient.has(error?.code) || /^receive timed out\b/i.test(error?.message ?? '')) return 'timeout'
+  if (transient.has(error?.code) || /^receive timed out\b/i.test(error?.message ?? '')) {
+    return phase === 'auth' ? 'login_timeout' : 'timeout'
+  }
   if (phase === 'interface') return 'interface'
   if (phase === 'identity') return 'identity'
   if (error instanceof ReadError) return 'invalid'
@@ -74,9 +79,10 @@ export function createFleet({ interfaces = networkInterfaces, connect = open } =
         sessions.delete(id)
         return failure('interface')
       }
-      if (!onSubnet(ip, source, addresses)) {
+      const blocked = destinationError(ip, source, addresses, request.routed)
+      if (blocked) {
         sessions.delete(id)
-        return failure('invalid')
+        return failure(blocked)
       }
 
       const normalizedMac = mac.toUpperCase()

@@ -30,6 +30,7 @@ function fixture() {
         },
         async login() {
           events.push('login')
+          if (state.loginTimeout) throw new Error('receive timed out after 6000ms')
           if (state.refuse) throw new Error('switch returned error code 1')
         },
         async getPorts() {
@@ -71,10 +72,33 @@ test('rejects invalid destinations and credentials before opening sockets', asyn
   const { read, events } = fixture()
   for (const fields of [
     { ip: '10.0.0.0' }, { ip: '10.0.0.1' }, { ip: '10.0.0.5' }, { ip: '10.0.0.255' },
-    { ip: '10.0.1.2' }, { ip: '8.8.8.8' }, { mac: 'FF:FF:FF:FF:FF:FF' }, { password: '' }
+    { ip: '8.8.8.8' }, { mac: 'FF:FF:FF:FF:FF:FF' }, { password: '' }
   ]) assert.deepEqual(await read({ ...request, ...fields }), { id: request.id, error: 'invalid' })
   assert.deepEqual(await read({ ...request, iface: 'missing' }), { id: request.id, error: 'interface' })
   assert.deepEqual(events, [])
+})
+
+test('routed unicast requires opt-in and identity before login', async () => {
+  const { read, events, state } = fixture()
+  const remote = { ...request, ip: '10.0.1.2' }
+  for (const routed of [false, undefined, 'true']) {
+    assert.equal((await read({ ...remote, routed })).error, 'subnet')
+  }
+  for (const ip of ['10.0.1.0', '10.0.1.255', '10.0.0.5', '10.0.0.255', '8.8.8.8']) {
+    assert.equal((await read({ ...remote, ip, routed: true })).error, 'invalid')
+  }
+  assert.deepEqual(events, [])
+  const approved = { ...remote, routed: true }
+  state.hardware = 'wrong model'
+  assert.equal((await read(approved)).error, 'identity')
+  assert.deepEqual(events.splice(0), ['open', 'identity', 'close'])
+  state.hardware = MODEL
+  state.loginTimeout = true
+  assert.equal((await read(approved)).error, 'login_timeout')
+  assert.deepEqual(events.splice(0), ['open', 'identity', 'login', 'close'])
+  state.loginTimeout = false
+  assert.equal((await read(approved)).snapshot.ports.length, 8)
+  assert.equal((await read(remote)).error, 'subnet')
 })
 
 test('closes on failure and only preserves authentication after a timeout', async () => {

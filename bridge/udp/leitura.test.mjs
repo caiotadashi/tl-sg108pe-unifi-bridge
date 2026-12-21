@@ -124,3 +124,12 @@ test('joins all eight ports by index and rejects bogus data', () => {
   config[7].enabled = false
   assert.throws(() => snapshot(config, stats))
 })
+
+test('reports the negotiated speed per port independently of the configured speed', () => {
+  const config = Array.from({length: 8}, (_, i) => ({
+    port: i + 1, enabled: true, speed: 1, actualSpeed: i < 2 ? 5 : 6
+  }))
+  const stats = config.map(({port}) => ({port, txGood: 0, rxGood: 0, txBad: 0, rxBad: 0}))
+  const data = snapshot(config.reverse(), stats, 100)
+  assert.deepEqual(data.ports.map(p => p.link), ['100Full', '100Full', ...Array(6).fill('1000Full')])
+})

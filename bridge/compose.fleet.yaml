@@ -15,6 +15,7 @@ services:
       FLEET_ADDR: 127.0.0.1:18081
       FLEET_DIR: /data
       FLEET_IFACE: ${FLEET_IFACE:-eth0}
+      FLEET_ROUTED_TARGETS: ${FLEET_ROUTED_TARGETS:-}
       FLEET_WORKER: /app/udp/fleet.mjs
     volumes:
       - switchboard-data:/data

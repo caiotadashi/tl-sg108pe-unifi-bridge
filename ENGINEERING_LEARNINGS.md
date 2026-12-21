@@ -24,6 +24,9 @@
 
 ## 2026-12-21 · Multigestão e migração
 
+- O painel respondia, mas a coleta retornava `worker`. O contexto Linux havia sido extraído com `umask 077`. Os módulos em `/app/udp` ficaram com modo 0600 de root e o Node encerrou com `EACCES` antes de enviar login. O [Dockerfile](bridge/Dockerfile.fleet) fixa 0444 somente nos três módulos e verifica a resposta JSONL de descarte como usuário final durante o build.
+- A identificação Easy Smart do segundo switch V5.0, build 20230218, respondeu via roteador com IP, MAC e versão conferidos. O filtro anterior rejeitava outra sub-rede antes de abrir o socket. Manter a restrição padrão e permitir destinos individuais por IP e MAC na configuração do servidor. Separar o resultado da identificação do resultado de login e das tabelas.
+
 - A resolução de nome apontava para uma instalação UniFi inativa. O Compose antigo declarava portas já ocupadas. Confirmar vínculos por IP e testar o endpoint de status. A restauração do backup 7.2.95 no assistente 10.6.109 funcionou em volumes novos com MongoDB 8.0. Preservar o banco original e revisar os equipamentos restaurados antes de publicar o serviço.
 - O leitor Easy Smart usa a mesma porta UDP local para todos os equipamentos. Serializar as consultas, validar novamente a identidade e separar clientes e sessões por destino. A perda de resposta em um login na bancada interrompeu a coleta. Conservar a indicação de amostra vencida e exigir intervenção após falha inicial. Ver [testes](bridge/monitor_test.go) e [cliente](bridge/udp/fleet.test.mjs).
 

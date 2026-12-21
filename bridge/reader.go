@@ -16,6 +16,7 @@ type udpRequest struct {
 	MAC      string `json:"mac,omitempty"`
 	Iface    string `json:"iface,omitempty"`
 	Firmware string `json:"firmware,omitempty"`
+	Routed   bool   `json:"routed,omitempty"`
 	Username string `json:"username,omitempty"`
 	Password string `json:"password,omitempty"`
 	Forget   bool   `json:"forget,omitempty"`
@@ -128,7 +129,7 @@ func (r *udpReader) Read(ctx context.Context, req udpRequest) (json.RawMessage, 
 			switch {
 			case response.Error != "" && !response.Forgot && len(response.Snapshot) == 0:
 				switch response.Error {
-				case "worker", "identity", "auth", "timeout", "interface", "invalid":
+				case "worker", "identity", "auth", "timeout", "interface", "invalid", "subnet", "login_timeout":
 					return nil, response.Error
 				}
 			case response.Error == "" && req.Forget && response.Forgot && len(response.Snapshot) == 0:

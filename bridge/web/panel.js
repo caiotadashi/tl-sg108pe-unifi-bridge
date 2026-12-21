@@ -43,6 +43,8 @@ const states = {
 const failure = {
   identity: 'A identidade não confere. Verifique IP, MAC, revisão 5.0 e firmware.',
   auth: 'O switch recusou a sessão. Confira a conta.',
+  login_timeout: 'Identidade confirmada, mas o login expirou. Não houve nova tentativa.',
+  subnet: 'O switch está em outra sub-rede. Confira a interface e a autorização de IP e MAC no servidor.',
   timeout: 'O switch não respondeu no prazo.',
   interface: 'Confira a interface de rede do servidor.',
   invalid: 'Verifique a sub-rede e os dados do equipamento.',

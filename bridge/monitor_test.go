@@ -46,7 +46,18 @@ func (s *simulatedReader) request(t *testing.T) udpRequest {
 		return udpRequest{}
 	}
 }
+func TestRoutedTarget(t *testing.T) {
+	const ip, mac = "10.2.0.5", "02:ab:00:00:00:05"
+	const list = "10.9.0.2@02:ab:00:00:00:02, 10.2.0.5@02:AB:00:00:00:05"
+	if !routedTarget(list, ip, mac) || routedTarget("", ip, mac) ||
+		routedTarget(list, "10.9.0.2", mac) || routedTarget(list, ip, "02:ab:00:00:00:02") ||
+		routedTarget("8.8.8.8@"+mac, "8.8.8.8", mac) || routedTarget("*", ip, mac) {
+		t.Fatal("routed permissions must match an explicit private IP and MAC pair")
+	}
+}
+
 func TestMonitorLifecycle(t *testing.T) {
+	t.Setenv("FLEET_ROUTED_TARGETS", "10.77.55.11@02:00:00:77:55:11")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	dir := t.TempDir()
@@ -85,7 +96,7 @@ func TestMonitorLifecycle(t *testing.T) {
 	action("start", true)
 	action("start", false)
 	req := reader.request(t)
-	if req.ID != id || req.Iface != "test0" || req.Username != "dummy-fixture" || req.Password != "private-fixture" {
+	if req.ID != id || req.Iface != "test0" || !req.Routed || req.Username != "dummy-fixture" || req.Password != "private-fixture" {
 		t.Fatal("wrong account or interface")
 	}
 	action("publish", false)

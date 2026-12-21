@@ -12,6 +12,20 @@ type credentials struct {
 	Password string `json:"password"`
 }
 
+// Only the server operator can opt a specific physical switch into routed
+// unicast. A portable draft or a change of address cannot grant this access.
+func routedTarget(targets, ip, mac string) bool {
+	if !privateIP(ip) || mac == "" {
+		return false
+	}
+	for _, entry := range strings.Split(targets, ",") {
+		if strings.EqualFold(strings.TrimSpace(entry), ip+"@"+mac) {
+			return true
+		}
+	}
+	return false
+}
+
 // Called with the inventory lock. A paused session is kept in "stopping"
 // until all work is cancelled and the worker has dropped the account.
 func (f *fleet) control(d device, action string, auth credentials) string {
@@ -42,7 +56,11 @@ func (f *fleet) control(d device, action string, auth credentials) string {
 		ctx, cancel := context.WithCancel(f.ctx)
 		rt = &runtimeState{view: view{device: d, Status: b.status, State: "checking", Monitoring: true}, cancel: cancel}
 		f.live[d.ID] = rt
-		go f.poll(ctx, rt, b, udpRequest{ID: d.ID, IP: d.IP, MAC: d.MAC, Username: auth.Username, Password: auth.Password, Firmware: d.Firmware, Iface: f.iface})
+		go f.poll(ctx, rt, b, udpRequest{
+			ID: d.ID, IP: d.IP, MAC: d.MAC, Iface: f.iface, Firmware: d.Firmware,
+			Username: auth.Username, Password: auth.Password,
+			Routed: routedTarget(os.Getenv("FLEET_ROUTED_TARGETS"), d.IP, d.MAC),
+		})
 	case "publish":
 		if !active || rt.State != "online" || outdated(rt.Status) || rt.Status.Stale || d.Controller == "" {
 			return "Confirme a controladora e aguarde duas leituras recentes."
