@@ -9,6 +9,14 @@ import (
 	"oddparts.dev/unifi-emu/inform"
 )
 
+func checkUS8Announcement(t *testing.T, fields map[string]any) {
+	t.Helper()
+	if fields["model"] != "US8" || fields["version"] != "7.6.11.17272" {
+		t.Fatalf("inform model = %v, version = %v, want US8 7.6.11.17272",
+			fields["model"], fields["version"])
+	}
+}
+
 func TestDeviceIdentity(t *testing.T) {
 	now := time.Now()
 	snapshot, err := ParseSnapshot(loopSnapshot(t, now), now)
@@ -91,6 +99,7 @@ func TestDeviceIdentity(t *testing.T) {
 			if announcement.MAC != b.mac || fields["serial"] != device.serial || fields["hostname"] != device.hostname {
 				t.Fatalf("incorrect announcement identity for %s", device.hostname)
 			}
+			checkUS8Announcement(t, fields)
 			table, ok := fields["port_table"].([]any)
 			if !ok || len(table) != 8 {
 				t.Fatal("announcement omitted the physical ports")

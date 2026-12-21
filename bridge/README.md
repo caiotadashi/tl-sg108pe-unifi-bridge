@@ -4,7 +4,7 @@ Para cadastrar vários equipamentos, use o [guia do Switchboard](MULTIGESTAO.md)
 
 O [UniFi de laboratório](https://127.0.0.1:18443/manage/default/devices) adota um **US 8 virtual** com MAC local `02:54:50:10:80:05`. O [painel da bridge](http://127.0.0.1:18081/) separa as leituras físicas do perfil virtual. As [portas no UniFi](https://127.0.0.1:18443/manage/default/ports) mostram o resultado da simulação. Esta é uma integração experimental que usa [unifi-emu v0.7.0](https://github.com/oddparts/unifi-emu/tree/v0.7.0).
 
-Por padrão a integração apenas lê o TP-Link. O [controle supervisionado](porta3.py) permite um ciclo físico na porta 3 usando a interface administrativa original. Não há controle físico das outras portas, de PoE ou de VLAN. O modelo, a versão 7.4.1, o IP Docker e o tempo de atividade exibidos no UniFi pertencem ao emulador. **Ignore o aviso de atualização do US 8.** A bridge descarta comandos de atualização e reinício.
+Por padrão a integração apenas lê o TP-Link. O [controle supervisionado](porta3.py) permite um ciclo físico na porta 3 usando a interface administrativa original. Não há controle físico das outras portas, de PoE ou de VLAN. O modelo, a versão `7.6.11.17272`, o IP Docker e o tempo de atividade exibidos no UniFi pertencem ao emulador. A bridge descarta comandos de atualização e reinício. Consulte o [guia da versão virtual](MULTIGESTAO.md#versão-do-us-8-virtual) se aparecer uma atualização no UniFi.
 
 ## Leitura direta das oito portas
 

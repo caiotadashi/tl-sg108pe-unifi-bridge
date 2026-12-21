@@ -10,6 +10,8 @@
 
 ## 2026-12-21 · Bridge Docker e UniFi Network 10.6.109
 
+- O US 8 adotado mostrava “Update Available”. A controladora registrou `version=7.4.1.16850` e `upgrade_to_firmware=7.6.11.17272`. A versão vem do descritor virtual em [main.go](bridge/main.go). Ao revisar esse identificador, testar o conteúdo do anúncio após restaurar o pareamento e após ignorar um comando de atualização. Manter o build físico na validação UDP. Ver [guia](bridge/MULTIGESTAO.md#versão-do-us-8-virtual).
+
 - O anúncio inicial com o nome DNS do serviço recebeu HTTP 400. Nesta bancada, resolver o nome na rede interna e anunciar o endereço IPv4 resolveu a rejeição. Um HTTP 404 vazio pode preceder a adoção. Conferir a identidade e o estado na interface, além da resposta dos anúncios após reinício.
 - O US 8 virtual ficou em “Getting Ready” enquanto a versão da configuração não era confirmada. O perfil inclui campos alheios às portas. Guardar somente a projeção administrativa e a versão válida do emulador, sem persistir o arquivo recebido. A versão não atesta configuração física. Testes em [virtual_test.go](bridge/virtual_test.go).
 - Ao desabilitar a porta 3 no UniFi, o perfil trouxe `switch.port.3.status=disabled`. Ao reativá-la, o campo desapareceu. Recalcular a partir da leitura original em cada perfil completo. Omissão em uma mensagem sem perfil não desfaz uma alteração.

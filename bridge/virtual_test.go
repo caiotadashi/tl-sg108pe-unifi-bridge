@@ -41,6 +41,7 @@ func TestBridgeVirtualPortProfile(t *testing.T) {
 		if !ok || last.Key != key || last.Fields["cfgversion"] != version {
 			t.Fatalf("adopted inform cfgversion = %v, want %s", last.Fields["cfgversion"], version)
 		}
+		checkUS8Announcement(t, last.Fields)
 		table, ok := last.Fields["port_table"].([]any)
 		if !ok || len(table) != 8 {
 			t.Fatalf("invalid port table: %v", last.Fields["port_table"])

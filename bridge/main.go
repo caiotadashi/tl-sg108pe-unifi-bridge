@@ -27,6 +27,9 @@ import (
 )
 
 const (
+	// US 8 release advertised to UniFi only. UDP checks the TP-Link build separately.
+	virtualUS8Version = "7.6.11.17272"
+
 	virtualMAC  = "02:54:50:10:80:05"
 	inputFile   = "/input/ports.json"
 	sessionFile = "/state/session.json"
@@ -162,7 +165,7 @@ func newBridgeForIdentity(endpoint, ip, path string, mac [6]byte, hostname, mode
 func (b *Bridge) session(snapshot Snapshot) *inform.Session {
 	mac := net.HardwareAddr(b.mac[:]).String()
 	d := inform.Descriptor{MAC: mac, Serial: hex.EncodeToString(b.mac[:]), IP: b.ip, Model: "US8",
-		ModelDisplay: b.modelDisplay, Type: "usw", Hostname: b.hostname, Version: "7.4.1.16850"}
+		ModelDisplay: b.modelDisplay, Type: "usw", Hostname: b.hostname, Version: virtualUS8Version}
 	for i := 1; i <= 8; i++ {
 		d.Ports = append(d.Ports, inform.Port{PortIdx: i, IfName: fmt.Sprintf("eth%d", i-1), Name: fmt.Sprintf("Port %d", i), Media: "GE", IsUplink: i == b.uplink})
 	}
