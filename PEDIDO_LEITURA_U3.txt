@@ -1,0 +1,33 @@
+Pedido de orçamento para leitura da memória original
+
+Equipamento TP-Link TL-SG108PE(UN) Ver. 5.0
+Firmware informado 1.0.0 Build 20220531 Rel.35386
+
+Gostaria de preservar o firmware original. Peço orçamento para identificar
+e fazer duas leituras independentes da área principal da flash U3, se for
+possível realizar o serviço com segurança.
+
+U3 é o componente de oito pinos junto a C143 e C74, perto do dissipador.
+A marcação na foto parece QH16B-104HIP. A hipótese é uma Eon EN25QH16B
+em SOP-8 de 200 mil. Confirmar a peça e consultar a ficha correspondente.
+Para a variante 2A, o ID JEDEC esperado é 1C 70 15.
+
+Limites do serviço
+
+- Somente identificação e leitura. Não apagar, gravar, alterar proteções,
+  atualizar firmware, restaurar padrões nem remover o dissipador.
+- Confirmar a tensão, os níveis lógicos e o isolamento elétrico antes de
+  conectar o leitor. Evitar alimentar o restante da placa pelo gravador.
+- Se houver dúvida, identificação divergente ou necessidade de dessoldar
+  ou modificar a placa, parar e consultar o proprietário.
+
+Entrega solicitada
+
+- Registrar modelo confirmado, ID JEDEC lido, equipamento e método.
+- Fornecer em mídia privada dois arquivos brutos, a.bin e b.bin, obtidos
+  em aquisições independentes. Comparar byte a byte e registrar o SHA-256
+  de cada arquivo. Não preencher, recortar nem replicar uma leitura.
+- Se a capacidade for 16 Mbit, cada arquivo deve ter 2.097.152 bytes.
+  Em caso de divergência, sinalizar o problema e preservar os originais.
+- Manter a memória original intacta. Não publicar ou enviar o conteúdo
+  para serviços externos.

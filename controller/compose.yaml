@@ -1,0 +1,55 @@
+name: tl-sg108pe-unifi-lab
+
+services:
+  unifi:
+    image: ghcr.io/linuxserver/unifi-network-application:10.6.109-ls154
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Etc/UTC
+      MONGO_HOST: mongo
+      MONGO_PORT: "27017"
+      MONGO_USER: unifi
+      MONGO_PASS: ${UNIFI_MONGO_PASSWORD:?gere o .env conforme o README}
+      MONGO_DBNAME: unifi
+      MONGO_AUTHSOURCE: admin
+    ports:
+      - "127.0.0.1:18443:8443/tcp"
+      - "127.0.0.1:8080:8080/tcp"
+    volumes:
+      - unifi-config:/config
+    networks:
+      - frontend
+      - database
+
+  mongo:
+    image: mongo:8.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?gere o .env conforme o README}
+      MONGO_USER: unifi
+      MONGO_PASS: ${UNIFI_MONGO_PASSWORD:?gere o .env conforme o README}
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--host", "mongo", "--eval", "quit(db.adminCommand({ping: 1}).ok === 1 ? 0 : 1)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+      - ./init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+    networks:
+      - database
+
+networks:
+  frontend:
+  database:
+    internal: true
+
+volumes:
+  unifi-config:
+  mongo-data:
+  mongo-config:

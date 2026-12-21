@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitor do switch</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#101419;color:#e9eef4;--muted:#a8b6c5;--border:#33404d;--surface:#191f27;--green:#85e4ab;--amber:#f4cd7d}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1040px;margin:auto;padding:clamp(16px,4vw,40px)}
+header,.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.04em}
+h2{font-size:17px}
+a{color:#a2d8ff;text-underline-offset:.2em}
+.badge{border:1px solid #6e6041;color:var(--amber);font-size:13px;padding:5px 10px;border-radius:16px}
+section{margin-top:16px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px 18px;margin:14px 0 0}
+dt,.hint{color:var(--muted);font-size:13px}
+dd{margin:3px 0 0;font-size:14px;overflow-wrap:anywhere}
+.note{margin-top:12px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.warn{color:var(--amber)}
+.switch{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:12px;margin:12px 0;background:#101419;border:1px solid var(--border);border-radius:8px}
+.jack{min-width:0;text-align:center;font-size:12px;color:var(--muted)}
+.jack-face{display:grid;place-items:center;width:min(40px,100%);aspect-ratio:1.1;margin:0 auto 6px;background:#202a34;border:1px solid #526476;border-radius:5px;position:relative;font-weight:650;color:#e9eef4}
+.jack-face::after{content:"";position:absolute;width:45%;height:15%;bottom:0;background:#101419;border-radius:3px 3px 0 0}
+.jack[data-link="up"] .jack-face{border-color:var(--green);color:var(--green)}
+.jack[data-link="disabled"] .jack-face{border-style:dashed;color:var(--muted)}
+.jack:last-child .jack-face{outline:1px solid var(--amber);outline-offset:2px}
+.jack:last-child strong{color:var(--amber)}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+caption{text-align:left;margin-bottom:6px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:650}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2),th:nth-child(3),td:nth-child(3){text-align:left}
+tbody tr:last-child td{border-bottom:0}
+@media(max-width:600px){.switch{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:12px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Monitor do switch</h1><p class="hint" id="identity">Aguardando leitura do TP-Link</p></div>
+  <span class="badge">Painel de leitura</span>
+</header>
+<section aria-labelledby="bridge">
+  <div class="section-head"><h2 id="bridge">Sessão UniFi</h2><a href="https://127.0.0.1:18443/manage/default/devices">Abrir UniFi local</a></div>
+  <dl>
+    <div><dt>Adoção do US 8 virtual</dt><dd id="adopted">Aguardando</dd></div>
+    <div><dt>Último inform</dt><dd id="inform">Aguardando</dd></div>
+    <div><dt>MAC virtual</dt><dd id="mac">Aguardando</dd></div>
+    <div><dt>Última leitura</dt><dd id="observed">Aguardando</dd></div>
+  </dl>
+  <p id="inform-message" class="note" hidden></p>
+  <p id="notice" class="note warn" role="status" hidden></p>
+</section>
+<section aria-labelledby="ports">
+  <h2 id="ports">Portas físicas do TP-Link</h2>
+  <div class="switch" id="switch"></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tabela das oito portas">
+    <table>
+      <caption class="hint">Contadores de quadros por porta</caption>
+      <thead><tr><th scope="col">Porta</th><th scope="col">Habilitação</th><th scope="col">Link</th><th scope="col">TX bons</th><th scope="col">RX bons</th><th scope="col">TX com erro</th><th scope="col">RX com erro</th></tr></thead>
+      <tbody id="port-rows"></tbody>
+    </table>
+  </div>
+</section>
+<section aria-labelledby="simulation">
+  <div class="section-head"><h2 id="simulation">Perfil do US 8 virtual</h2><a href="https://127.0.0.1:18443/manage/default/ports">Portas no UniFi</a></div>
+  <p id="effective" class="note"></p>
+  <p id="plan" class="note">Aguardando status da bridge.</p>
+</section>
+</main>
+<script>
+const byId = id => document.getElementById(id)
+const put = (id, value) => { byId(id).textContent = value }
+const formatTime = new Intl.DateTimeFormat('pt-BR', {dateStyle:'short', timeStyle:'medium'})
+const showTime = value => value > 0 ? formatTime.format(value * 1000) : 'Aguardando'
+const showNumber = value => value == null ? '—' : value.toLocaleString('pt-BR')
+const linkNames = {'Link Down':'Sem link', '1000Full':'1 Gb/s full', '100Full':'100 Mb/s full', '100Half':'100 Mb/s half', '10Full':'10 Mb/s full', '10Half':'10 Mb/s half'}
+const ports = Array.from({length:8}, (_, offset) => {
+  const index = offset + 1
+  const jack = document.createElement('div')
+  jack.className = 'jack'
+  const face = document.createElement('div')
+  face.className = 'jack-face'
+  face.textContent = index
+  const state = document.createElement('span')
+  state.textContent = 'Aguardando'
+  jack.append(face, state)
+  if (index === 8) {
+    const management = document.createElement('strong')
+    management.textContent = ' · Gestão'
+    jack.append(management)
+  }
+  byId('switch').append(jack)
+  const row = byId('port-rows').insertRow()
+  const cells = Array.from({length:7}, () => row.insertCell())
+  cells[0].textContent = index === 8 ? '8 (gestão)' : index
+  cells.slice(1).forEach((cell, i) => { cell.textContent = i === 0 ? "Aguardando" : "—" })
+  return {jack, state, cells}
+})
+
+let lastStatus
+let unavailable = false
+
+function render() {
+  const snapshot = lastStatus?.snapshot
+  const notice = byId('notice')
+  const stale = lastStatus?.stale || (snapshot && Date.now() - snapshot.observed * 1000 > 120000)
+  notice.textContent = [
+    unavailable ? 'Status da bridge indisponível.' : '',
+    stale ? (snapshot ? 'Leitura inválida ou vencida. Exibindo a última amostra válida.' : 'Nenhuma leitura recente disponível.') : '',
+    lastStatus?.last_attempt && Date.now() - lastStatus.last_attempt * 1000 > 30000 ? 'A bridge não enviou anúncios nos últimos 30 s.' : ''
+  ].filter(Boolean).join(' ')
+  notice.hidden = !notice.textContent
+  if (!lastStatus) return
+
+  put('adopted', lastStatus.adopted ? 'Adotada' : 'Não adotada')
+  const outcome = lastStatus.last_http > 0 ? 'HTTP ' + lastStatus.last_http : 'Sem resposta HTTP'
+  put('inform', lastStatus.last_attempt > 0 ? outcome + ' · ' + showTime(lastStatus.last_attempt) : 'Aguardando')
+  put('mac', lastStatus.virtual_mac || 'Aguardando')
+  put('observed', showTime(snapshot?.observed))
+  put('identity', snapshot ? snapshot.model + ' · ' + snapshot.firmware : 'Aguardando leitura do TP-Link')
+  put('inform-message', lastStatus.message || '')
+  byId('inform-message').hidden = !lastStatus.message
+
+  ports.forEach(({jack, state, cells}, offset) => {
+    const port = snapshot?.ports?.[offset]
+    const up = port && port.link !== 'Link Down'
+    jack.dataset.link = !port ? 'waiting' : up ? 'up' : port.enabled ? 'down' : 'disabled'
+    state.textContent = !port ? 'Aguardando' : up ? 'Com link' : port.enabled ? 'Sem link' : 'Desabilitada'
+    const values = [
+      !port ? 'Aguardando' : port.enabled ? 'Habilitada' : 'Desabilitada',
+      port ? linkNames[port.link] : '—', ...['tx_good','rx_good','tx_bad','rx_bad'].map(key => showNumber(port?.[key]))
+    ]
+    values.forEach((value, i) => { cells[i+1].textContent = value })
+  })
+
+  const plan = lastStatus.plan
+  const current = lastStatus.virtual
+  const lines = [
+    current?.enable?.length ? 'Habilitadas no perfil virtual — ' + current.enable.join(', ') + '.' : '',
+    current?.disable?.length ? 'Desabilitadas no perfil virtual — ' + current.disable.join(', ') + '.' : ''
+  ].filter(Boolean)
+  put('effective', lines.join(' ') || (current ? 'As oito portas virtuais seguem a leitura física.' : 'Aguardando o perfil do UniFi.'))
+  put('plan', [
+    plan?.protected ? 'Pedido recusado por incluir a porta 8 de gestão.' : '',
+    plan?.invalid ? 'Pedido recusado por dados inválidos.' : '',
+    'O UniFi só pode mudar a porta física 3 durante um ciclo iniciado no Mac. As demais portas permanecem virtuais. Confira o estado físico na tabela acima.'
+  ].filter(Boolean).join(' '))
+}
+
+render()
+async function refresh() {
+  try {
+    const response = await fetch('/status.json', {cache:'no-store', signal:AbortSignal.timeout(4500)})
+    if (!response.ok) throw Error()
+    const data = JSON.parse(await response.text(), (key, value, context) => {
+      if (['tx_good','rx_good','tx_bad','rx_bad'].includes(key) && context?.source) {
+        return BigInt(context.source)
+      }
+      return value
+    })
+    lastStatus = data
+    unavailable = false
+  } catch {
+    unavailable = true
+  }
+  render()
+}
+
+refresh()
+setInterval(refresh, 5000)
+</script>
+</body>
+</html>

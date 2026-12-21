@@ -1,0 +1,42 @@
+services:
+  unifi:
+    networks:
+      - bridge_lab
+  bridge:
+    image: tl-sg108pe-unifi-lab-bridge
+    pull_policy: never
+    build:
+      context: ../.analise/bridge/bin
+      dockerfile: ../../../bridge/Dockerfile
+    user: "${BRIDGE_UID:-501}:${BRIDGE_GID:-20}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ../.analise/bridge/in:/input:ro
+      - ../.analise/bridge/state:/state
+      - ../.analise/bridge/public:/public
+    networks:
+      - bridge_lab
+    restart: "no"
+  panel:
+    image: tl-sg108pe-unifi-lab-bridge
+    pull_policy: never
+    command: ["panel"]
+    user: "${BRIDGE_UID:-501}:${BRIDGE_GID:-20}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:18081:8081/tcp"
+    volumes:
+      - ../.analise/bridge/public:/public:ro
+    networks:
+      - panel
+    restart: "no"
+networks:
+  bridge_lab:
+    internal: true
+  panel: {}
