@@ -22,6 +22,11 @@
 - A rotina de estatísticas termina cada vetor com dois zeros extras. Ler apenas as oito portas e validar o formato. O estado em `portRecoveryConfig` configura o mecanismo de recuperação. Manter essa informação separada do estado elétrico.
 - O primeiro teste combinado em uCsim ficou em laço na leitura das portas. A listagem do SDCC mostrava o índice em R7 e o destino em R5/R6, que a rotina original reutiliza. Os adaptadores de teste em `tests/lab.c` agora preservam R0 a R7. Verificar a convenção de chamada de cada nova função antes de usá-la.
 
+## 2026-12-21 · Multigestão e migração
+
+- A resolução de nome apontava para uma instalação UniFi inativa. O Compose antigo declarava portas já ocupadas. Confirmar vínculos por IP e testar o endpoint de status. A restauração do backup 7.2.95 no assistente 10.6.109 funcionou em volumes novos com MongoDB 8.0. Preservar o banco original e revisar os equipamentos restaurados antes de publicar o serviço.
+- O leitor Easy Smart usa a mesma porta UDP local para todos os equipamentos. Serializar as consultas, validar novamente a identidade e separar clientes e sessões por destino. A perda de resposta em um login na bancada interrompeu a coleta. Conservar a indicação de amostra vencida e exigir intervenção após falha inicial. Ver [testes](bridge/monitor_test.go) e [cliente](bridge/udp/fleet.test.mjs).
+
 ## 2026-12-21 · Unidade V5.0, build 20220531
 
 - Os quatro arquivos de atualização examinados têm o mesmo tamanho. Os destinos das chamadas das versões 20220930 e 20230218 diferem dos de 2026. Associar mapas a hashes do binário e conferir o build completo antes de interpretar endereços.

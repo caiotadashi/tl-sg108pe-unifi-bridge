@@ -16,7 +16,7 @@ lab_compose() {
 }
 
 lab_build() {
-    rtk proxy mkdir -p .analise/bridge/in .analise/bridge/state .analise/bridge/public .analise/bridge/bin
+    rtk proxy mkdir -p .analise/bridge/in .analise/bridge/state .analise/bridge/public .analise/bridge/bin .analise/bridge/manager
     rtk proxy env GOOS=linux GOARCH=arm64 CGO_ENABLED=0 "$go_cmd" -C bridge \
         build -trimpath -o ../.analise/bridge/bin/bridge .
     lab_compose build bridge

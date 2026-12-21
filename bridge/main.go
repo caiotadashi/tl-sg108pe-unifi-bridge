@@ -1,5 +1,4 @@
-// Local virtual switch for the isolated UniFi lab. There is intentionally no
-// TP-Link network client or configuration writer in this executable.
+// UniFi virtual switch, isolated lab panel and read-only Linux fleet service.
 package main
 
 import (
@@ -20,6 +19,7 @@ import (
 	"reflect"
 	"regexp"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -60,14 +60,19 @@ type savedState struct {
 }
 
 var versionPattern = regexp.MustCompile(`^[a-zA-Z0-9._-]{1,64}$`)
+var hostnamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
 func load(path string) (savedState, error) {
+	return loadDeviceState(path, virtualMAC)
+}
+
+func loadDeviceState(path, mac string) (savedState, error) {
 	var v savedState
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return v, nil
 	}
-	if err != nil || json.Unmarshal(raw, &v) != nil || v.MAC != virtualMAC || !keyOK(v.Key) {
+	if err != nil || json.Unmarshal(raw, &v) != nil || v.MAC != mac || !keyOK(v.Key) {
 		return savedState{}, errors.New("estado de sessão inválido")
 	}
 	return v, nil
@@ -101,6 +106,11 @@ func save(path string, state any) error {
 
 type Bridge struct {
 	endpoint, ip, statePath string
+	mac                     [6]byte
+	hostname, modelDisplay  string
+	uplink                  int
+	readOnly                bool
+	firmware                string
 	client                  *http.Client
 	state                   savedState
 	boot                    time.Time
@@ -108,36 +118,68 @@ type Bridge struct {
 }
 
 func newBridge(endpoint, ip, path string) (*Bridge, error) {
-	st, err := load(path)
+	return newBridgeForIdentity(endpoint, ip, path, [6]byte{2, 0x54, 0x50, 0x10, 0x80, 5},
+		"tl-sg108pe-lab", "TL-SG108PE LAB", 8, false)
+}
+
+func newDeviceBridge(endpoint, ip, path, mac, hostname string, uplink int) (*Bridge, error) {
+	hardware, err := net.ParseMAC(mac)
+	if err != nil || len(hardware) != 6 || hardware[0]&3 != 2 || hardware.String() == virtualMAC {
+		return nil, errors.New("MAC virtual deve ser unicast local e distinto do laboratório")
+	}
+	hostname = strings.ToLower(hostname)
+	if !hostnamePattern.MatchString(hostname) || hostname == "tl-sg108pe-lab" {
+		return nil, errors.New("nome do dispositivo deve ser um rótulo DNS distinto do laboratório")
+	}
+	if uplink < 1 || uplink > 8 {
+		return nil, errors.New("uplink deve ser uma porta entre 1 e 8")
+	}
+	absolutePath, err := filepath.Abs(path)
+	if err != nil || path == "" || absolutePath == sessionFile {
+		return nil, errors.New("arquivo de sessão deve ser distinto do laboratório")
+	}
+	return newBridgeForIdentity(endpoint, ip, absolutePath, [6]byte(hardware), hostname, "TL-SG108PE", uplink, true)
+}
+
+func newBridgeForIdentity(endpoint, ip, path string, mac [6]byte, hostname, modelDisplay string, uplink int, readOnly bool) (*Bridge, error) {
+	macText := net.HardwareAddr(mac[:]).String()
+	st, err := loadDeviceState(path, macText)
 	if err != nil {
 		return nil, err
 	}
 	boot := time.Now()
+	if readOnly {
+		st.Virtual = nil
+	}
 	return &Bridge{endpoint: endpoint, ip: ip, statePath: path, state: st, boot: boot,
+		mac: mac, hostname: hostname, modelDisplay: modelDisplay, uplink: uplink, readOnly: readOnly,
 		client: &http.Client{Timeout: 7 * time.Second, Transport: &http.Transport{Proxy: nil, DisableCompression: true, DisableKeepAlives: true},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		status: Status{BridgeRun: strconv.FormatInt(boot.UnixNano(), 10), VirtualMAC: virtualMAC,
+		status: Status{BridgeRun: strconv.FormatInt(boot.UnixNano(), 10), VirtualMAC: macText,
 			Stale: true, Adopted: st.Key != "", Virtual: st.Virtual}}, nil
 }
 
 func (b *Bridge) session(snapshot Snapshot) *inform.Session {
-	d := inform.Descriptor{MAC: virtualMAC, Serial: "025450108005", IP: b.ip, Model: "US8",
-		ModelDisplay: "TL-SG108PE LAB", Type: "usw", Hostname: "tl-sg108pe-lab", Version: "7.4.1.16850"}
+	mac := net.HardwareAddr(b.mac[:]).String()
+	d := inform.Descriptor{MAC: mac, Serial: hex.EncodeToString(b.mac[:]), IP: b.ip, Model: "US8",
+		ModelDisplay: b.modelDisplay, Type: "usw", Hostname: b.hostname, Version: "7.4.1.16850"}
 	for i := 1; i <= 8; i++ {
-		d.Ports = append(d.Ports, inform.Port{PortIdx: i, IfName: fmt.Sprintf("eth%d", i-1), Name: fmt.Sprintf("Port %d", i), Media: "GE", IsUplink: i == 8})
+		d.Ports = append(d.Ports, inform.Port{PortIdx: i, IfName: fmt.Sprintf("eth%d", i-1), Name: fmt.Sprintf("Port %d", i), Media: "GE", IsUplink: i == b.uplink})
 	}
+	uplinkName := d.Ports[b.uplink-1].IfName
 	telemetry := inform.PayloadFunc(func(m map[string]any, _ time.Time, st inform.SessionState) {
 		if !st.Adopted {
 			return
 		}
 		delete(m, "sys_stats") // the library defaults are synthetic
-		if b.state.Virtual != nil {
+		if !b.readOnly && b.state.Virtual != nil {
 			snapshot = b.state.Virtual.overlay(snapshot)
 		}
-		table := snapshot.PortTable()
+		table := snapshot.portTable(b.uplink)
 		m["port_table"] = table
-		m["uplink"] = "eth7"
-		m["if_table"] = []map[string]any{{"name": "eth7", "mac": virtualMAC, "ip": b.ip, "up": table[7]["up"], "speed": table[7]["speed"], "full_duplex": table[7]["full_duplex"]}}
+		m["uplink"] = uplinkName
+		uplink := table[b.uplink-1]
+		m["if_table"] = []map[string]any{{"name": uplinkName, "mac": mac, "ip": b.ip, "up": uplink["up"], "speed": uplink["speed"], "full_duplex": uplink["full_duplex"]}}
 	})
 	return inform.NewSessionWith(d, b.endpoint, b.boot, inform.SessionOptions{
 		DeferCfgVersion: true, Payload: telemetry, Resume: &inform.SessionState{Key: b.state.Key, Adopted: b.state.Key != "", UseAESGCM: b.state.GCM, CfgVersion: b.state.Version},
@@ -154,7 +196,7 @@ func (b *Bridge) reply(s *inform.Session, data []byte, status *Status) string {
 		return "Formato de resposta não suportado."
 	}
 	pkt, err := inform.Decode(data, s.AuthKey())
-	if err != nil || pkt.MAC != [6]byte{2, 0x54, 0x50, 0x10, 0x80, 5} || len(pkt.Payload) > 256<<10 {
+	if err != nil || pkt.MAC != b.mac || len(pkt.Payload) > 256<<10 {
 		return "Resposta inform inválida."
 	}
 	var r struct {
@@ -178,7 +220,7 @@ func (b *Bridge) reply(s *inform.Session, data []byte, status *Status) string {
 			return "Pareamento recusado."
 		}
 	case "setparam":
-		if hasProfile {
+		if hasProfile && !b.readOnly {
 			plan := virtualProfile(*r.System)
 			status.Plan = &plan
 		}
@@ -192,16 +234,19 @@ func (b *Bridge) reply(s *inform.Session, data []byte, status *Status) string {
 		return "Aguardando pareamento."
 	}
 	next := b.state
-	next.MAC = virtualMAC
+	next.MAC = net.HardwareAddr(b.mac[:]).String()
 	next.Key = s.AuthKey()
 	next.GCM = b.state.GCM || s.UseAESGCM()
-	if v, _, pending := s.Pending(); pending && hasProfile &&
-		!status.Plan.Invalid && !status.Plan.Protected && versionPattern.MatchString(v) {
-		if v == b.state.Version && !reflect.DeepEqual(status.Plan, b.state.Virtual) {
-			return "Conflito de versão no perfil virtual."
+	if v, _, pending := s.Pending(); pending && hasProfile && versionPattern.MatchString(v) {
+		if b.readOnly {
+			next.Version = v
+		} else if !status.Plan.Invalid && !status.Plan.Protected {
+			if v == b.state.Version && !reflect.DeepEqual(status.Plan, b.state.Virtual) {
+				return "Conflito de versão no perfil virtual."
+			}
+			next.Version = v
+			next.Virtual = status.Plan
 		}
-		next.Version = v
-		next.Virtual = status.Plan
 	}
 	if !reflect.DeepEqual(next, b.state) {
 		if save(b.statePath, next) != nil {
@@ -215,6 +260,9 @@ func (b *Bridge) reply(s *inform.Session, data []byte, status *Status) string {
 	status.Adopted = true
 	status.Virtual = b.state.Virtual
 	if hasProfile {
+		if b.readOnly {
+			return "Perfil recebido em modo de leitura."
+		}
 		if status.Plan.Protected || status.Plan.Invalid {
 			return "Pedido de portas recusado."
 		}
@@ -228,7 +276,11 @@ func (b *Bridge) reply(s *inform.Session, data []byte, status *Status) string {
 func (b *Bridge) tick(ctx context.Context, raw []byte, now time.Time) {
 	st := b.status
 	defer func() { b.status = st }()
-	snapshot, err := ParseSnapshot(raw, now)
+	firmware := b.firmware
+	if firmware == "" {
+		firmware = switchFirmware
+	}
+	snapshot, err := parseSnapshotFor(raw, now, firmware)
 	if err != nil {
 		st.Stale = true
 		st.Message = "Sem amostra válida. Anúncios pausados."
@@ -238,7 +290,7 @@ func (b *Bridge) tick(ctx context.Context, raw []byte, now time.Time) {
 	st.Stale = false
 	st.LastHTTP = 0
 	st.LastAttempt = now.Unix()
-	st.Message = "Falha na comunicação com a controladora de laboratório."
+	st.Message = "Falha na comunicação com a controladora."
 	s := b.session(snapshot)
 	data, err := s.EncodeInform(now)
 	if err != nil {
@@ -327,10 +379,8 @@ func (b *Bridge) run(ctx context.Context) {
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if len(os.Args) == 2 && os.Args[1] == "panel" {
-		srv := &http.Server{Addr: ":8081", Handler: panel(reportFile), ReadHeaderTimeout: 4 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 10 * time.Second}
-		go func() { <-ctx.Done(); srv.Close() }()
-		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+	if len(os.Args) == 2 && (os.Args[1] == "panel" || os.Args[1] == "fleet") {
+		if err := serveFleet(ctx, os.Args[1]); err != nil {
 			log.Fatal(err)
 		}
 		return

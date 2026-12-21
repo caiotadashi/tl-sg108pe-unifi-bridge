@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Switchboard · Gerenciador de switches</title>
+    <link rel="stylesheet" href="/web/panel.css" />
+    <script defer src="/web/panel.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true">
+            <rect x="1" y="1" width="34" height="34" rx="10" fill="#5ce2c1" />
+            <path
+              d="M9 13h17l-5-5M27 23H10l5 5"
+              fill="none"
+              stroke="#0a2526"
+              stroke-width="3.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            /></svg
+          >Switchboard
+        </div>
+        <span class="divider"></span><span class="sub" id="mode">Bridge UniFi</span>
+        <div class="spacer"></div>
+        <span id="sync" role="status">Conectando…</span
+        ><button
+          data-act="refresh"
+          title="Atualizar painel"
+          aria-label="Atualizar painel"
+          class="icon"
+          id="refresh"
+        ></button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="heading">
+        <h1>Meus switches</h1>
+        <div class="actions">
+          <button data-act="import">Importar</button
+          ><button class="primary" data-act="add">Adicionar switch</button>
+        </div>
+      </div>
+      <div id="alert" role="alert" hidden></div>
+      <div class="workspace">
+        <aside>
+          <div class="asideTitle">
+            <h2>Dispositivos</h2>
+            <span id="count" class="count">0</span>
+          </div>
+          <label class="search"
+            ><span id="magnifier"></span
+            ><input
+              type="search"
+              aria-label="Buscar switches"
+              id="search"
+              placeholder="Buscar por nome ou IP"
+          /></label>
+          <nav id="list" aria-label="Selecionar switch"></nav>
+          <div id="asideInfo"></div>
+        </aside>
+        <section id="detail" aria-label="Detalhes do switch">
+          <div class="empty">Carregando dispositivos…</div>
+        </section>
+      </div>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <form id="form" autocomplete="off">
+        <div class="topline">
+          <h2 id="dialog-title"></h2>
+          <button type="button" class="icon" data-act="close" aria-label="Fechar"></button>
+        </div>
+        <div id="fields"></div>
+        <div class="problem" role="alert" hidden></div>
+        <div class="footer">
+          <button type="button" data-act="close">Cancelar</button
+          ><button class="primary" type="submit">Salvar</button>
+        </div>
+      </form>
+    </dialog>
+    <input type="file" accept=".json,application/json" id="file" hidden />
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

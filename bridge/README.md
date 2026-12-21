@@ -1,12 +1,14 @@
 # Bridge local do TL-SG108PE para UniFi
 
+Para cadastrar vários equipamentos, use o [guia do Switchboard](MULTIGESTAO.md). O modo servidor roda em Linux e consulta os switches por UDP. As instruções de controle físico a seguir pertencem exclusivamente à bancada.
+
 O [UniFi de laboratório](https://127.0.0.1:18443/manage/default/devices) adota um **US 8 virtual** com MAC local `02:54:50:10:80:05`. O [painel da bridge](http://127.0.0.1:18081/) separa as leituras físicas do perfil virtual. As [portas no UniFi](https://127.0.0.1:18443/manage/default/ports) mostram o resultado da simulação. Esta é uma integração experimental que usa [unifi-emu v0.7.0](https://github.com/oddparts/unifi-emu/tree/v0.7.0).
 
 Por padrão a integração apenas lê o TP-Link. O [controle supervisionado](porta3.py) permite um ciclo físico na porta 3 usando a interface administrativa original. Não há controle físico das outras portas, de PoE ou de VLAN. O modelo, a versão 7.4.1, o IP Docker e o tempo de atividade exibidos no UniFi pertencem ao emulador. **Ignore o aviso de atualização do US 8.** A bridge descarta comandos de atualização e reinício.
 
 ## Leitura direta das oito portas
 
-O [coletor Easy Smart](udp/README.md) do Mac consulta o switch por UDP unicast. A bridge Docker usa essas leituras para o painel e os anúncios do US 8 virtual. É possível fechar o Ardia durante a operação. A tela mostra **Easy Smart · UDP** junto à hora da amostra. O HTTP 200 indica a resposta da controladora UniFi a um anúncio. Consulte a [matriz de funções e evidências](CAPACIDADES.md) para distinguir os recursos do switch dos que a bridge implementa.
+O [coletor Easy Smart](udp/README.md) do Mac consulta o switch por UDP unicast. A bridge Docker usa essas leituras para o painel e os anúncios do US 8 virtual. É possível fechar o Ardia durante a operação. A tela mostra **UDP** abaixo das portas e a hora da última leitura no resumo. O HTTP 200 indica a resposta da controladora UniFi a um anúncio. Consulte a [matriz de funções e evidências](CAPACIDADES.md) para distinguir os recursos do switch dos que a bridge implementa.
 
 ## Teste supervisionado da porta 3
 
@@ -56,7 +58,7 @@ O modo web fica disponível para comparação ou contingência manual. Com o UDP
 1. O [serviço de leitura UDP](udp_service.py) supervisiona o [cliente Node](udp/monitor.mjs) no Mac. O cliente confere endereço, MAC local, modelo `TL-SG108PE 5.0` e build `1.0.0 Build 20220531 Rel.35386`. Consulta estado e estatísticas das oito portas, com 15 s de espera entre ciclos. Registra habilitação, link, velocidade, duplex e quadros bons e com erro em ambos os sentidos. A leitura não mede bytes, taxa de tráfego, potência ou clientes conectados.
 2. Cada amostra substitui atomicamente `.analise/bridge/in/ports.json`. O [serviço Go](main.go) monta essa pasta somente para leitura e participa apenas de uma rede interna com a controladora. Anuncia o estado a cada 10 s. Não segue redirecionamentos. Se a entrada falhar na validação ou passar de 120 s, interrompe os anúncios até receber dados válidos. O UniFi pode demorar a marcar o dispositivo como offline.
 3. O [perfil](plan.go) pode alterar a habilitação das portas virtuais 1 a 7. Um perfil completo sem uma determinada substituição volta a espelhar a porta física. Perfis com estado inválido ou que tentem modificar a porta 8 são recusados integralmente. Essa porta é o caminho de gestão presumido nesta bancada. Se mudar o cabeamento, pare a bridge e reveja o mapeamento. Outras configurações do UniFi são descartadas. A versão confirmada representa somente o subconjunto implementado no emulador.
-4. O [painel](status.html) lê apenas o relatório filtrado. Disponibiliza `/` e `/status.json` para leitura em `127.0.0.1:18081`. Atualiza a cada 5 s e identifica amostras vencidas. Os dados exibidos são visíveis a usuários locais do Mac. O painel não recebe a chave de adoção, o MAC físico nem a sessão do navegador.
+4. O [painel](web/index.html) atualiza a bancada a cada 5 s por um relatório filtrado e preserva `/status.json`. Os rascunhos ficam em `.analise/bridge/manager` e podem conter IP e MAC informados para outros equipamentos. A API em `127.0.0.1:18081` é acessível a usuários locais do Mac. A chave UniFi e a conta do switch de bancada ficam fora do painel.
 
 A pasta privada `.analise/bridge/state` preserva a sessão virtual. Não publique, compartilhe ou apague esse diretório ou o `controller/.env`. O log local em `.analise/bridge/coletor.log` indica as leituras e eventuais interrupções. Parar os processos não desfaz a adoção no UniFi. O switch continua funcionando com sua configuração anterior.
 

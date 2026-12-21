@@ -1,5 +1,7 @@
 # TL-SG108PE V5.0 e UniFi Network
 
+O [Switchboard](bridge/MULTIGESTAO.md) gerencia vários switches em um [servidor Docker Linux](bridge/compose.fleet.yaml). Cada equipamento tem inventário, sessão UDP e pareamento UniFi separados. O servidor inicia com leituras e anúncios pausados. Na bancada do Mac, o painel também prepara cadastros portáteis sem credenciais.
+
 A [bridge em Docker](bridge/README.md) integra este switch ao [UniFi de laboratório](https://127.0.0.1:18443/manage/default/devices) por meio de um US 8 virtual adotado. A [tela de monitoramento](http://127.0.0.1:18081/) mostra as leituras físicas do TL-SG108PE e o perfil virtual separadamente. O padrão é **somente leitura**. O [teste supervisionado da porta 3](bridge/README.md#teste-supervisionado-da-porta-3) permite desativar e reativar exclusivamente essa porta física pelo UniFi.
 
 **Gravação de firmware suspensa.** A unidade V5.0 usa `1.0.0 Build 20220531 Rel.35386`. O simulador só reconhece dois builds de 2026. Leia o [plano de recuperação](RECUPERACAO.md) antes de qualquer teste físico. A porta 8 está reservada para gerenciamento neste arranjo.

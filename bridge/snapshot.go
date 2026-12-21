@@ -59,6 +59,10 @@ var linkStatuses = map[string]linkStatus{
 }
 
 func ParseSnapshot(data []byte, now time.Time) (Snapshot, error) {
+	return parseSnapshotFor(data, now, switchFirmware)
+}
+
+func parseSnapshotFor(data []byte, now time.Time, firmware string) (Snapshot, error) {
 	if len(data) > maxSnapshotSize {
 		return Snapshot{}, errors.New("snapshot exceeds 8 KiB")
 	}
@@ -79,7 +83,7 @@ func ParseSnapshot(data []byte, now time.Time) (Snapshot, error) {
 	if raw.Observed == nil || raw.Model == nil || raw.Firmware == nil || len(raw.Ports) != 8 {
 		return Snapshot{}, errors.New("snapshot requires an observation time, model, firmware and eight ports")
 	}
-	if *raw.Model != switchModel || *raw.Firmware != switchFirmware {
+	if *raw.Model != switchModel || *raw.Firmware != firmware {
 		return Snapshot{}, errors.New("unsupported switch model or firmware")
 	}
 	var source string
@@ -115,6 +119,10 @@ func ParseSnapshot(data []byte, now time.Time) (Snapshot, error) {
 }
 
 func (s Snapshot) PortTable() []map[string]any {
+	return s.portTable(8)
+}
+
+func (s Snapshot) portTable(uplink int) []map[string]any {
 	table := make([]map[string]any, 0, len(s.Ports))
 	for _, port := range s.Ports {
 		status := linkStatuses[port.Link]
@@ -127,7 +135,7 @@ func (s Snapshot) PortTable() []map[string]any {
 			"up":          status.speed != 0,
 			"full_duplex": status.fullDuplex,
 			"speed":       status.speed,
-			"is_uplink":   port.Index == 8,
+			"is_uplink":   port.Index == uplink,
 			"poe_caps":    0,
 			"poe_enable":  false,
 			"tx_packets":  port.TxGood,

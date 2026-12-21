@@ -14,16 +14,16 @@ export function check(valid, reason) {
   if (!valid) throw new ReadError(reason)
 }
 
-export function identity(info, mac, countPresent = true) {
-  check(info.ipAddress === IP && info.mac === mac, 'IP ou MAC divergente')
+export function identity(info, mac, countPresent = true, { ip = IP, firmware = FIRMWARE } = {}) {
+  check(info.ipAddress === ip && info.mac === mac, 'IP ou MAC divergente')
   check(info.hardware === MODEL, 'modelo ou revisão divergente')
-  check(info.firmware === FIRMWARE, 'build divergente')
+  check(info.firmware === firmware, 'build divergente')
   // buildSwitchInfo defaults missing NUM_PORTS to zero. Only the tables
   // provide the actual count on builds that omit this field.
   check(countPresent ? info.numPorts === 8 : info.numPorts === 0, 'quantidade de portas divergente')
 }
 
-export function snapshot(config, stats, observed = Math.floor(Date.now() / 1000)) {
+export function snapshot(config, stats, observed = Math.floor(Date.now() / 1000), firmware = FIRMWARE) {
   const configs = new Map(config.map(p => [p.port, p]))
   const counters = new Map(stats.map(p => [p.port, p]))
   check(config.length === 8 && stats.length === 8, 'quantidade inválida de registros')
@@ -39,7 +39,7 @@ export function snapshot(config, stats, observed = Math.floor(Date.now() / 1000)
       'contador inválido')
     return { index, enabled: p.enabled, link, ...values }
   })
-  return { observed, model: MODEL, firmware: FIRMWARE, ports }
+  return { observed, model: MODEL, firmware, ports }
 }
 
 // Only a single empty GET field is allowed. LOGIN can also carry writes in
@@ -51,7 +51,7 @@ export const optional = [
   [T.POE_SYSTEM, 'getPoeSystem'], [T.POE_PORT, 'getPoePorts']
 ]
 
-export function requestGuard(expectedMac, extra) {
+export function requestGuard(expectedMac, extra, allowLogin = true) {
   const allowed = new Set(extra ? [...basic, ...optional.map(([type]) => type)] : basic)
   let loginSent = false
   return packet => {
@@ -63,7 +63,7 @@ export function requestGuard(expectedMac, extra) {
         'consulta bloqueada')
       return fields[0].type
     }
-    check(header.opCode === OpCode.LOGIN && !loginSent && fields.length === 2 &&
+    check(allowLogin && header.opCode === OpCode.LOGIN && !loginSent && fields.length === 2 &&
       fields[0].type === T.USERNAME && fields[1].type === T.PASSWORD &&
       fields.every(f => f.value.length > 1), 'operação bloqueada')
     loginSent = true
@@ -73,7 +73,7 @@ export function requestGuard(expectedMac, extra) {
 
 // tplink-escp 0.3.0 sends to limited broadcast. Adapt only this instance,
 // before passing it to SwitchClient. Never fall back to the default route.
-export function directed(t, mac, extra) {
+export function directed(t, mac, extra, { ip = IP, allowLogin = true } = {}) {
   const sender = t.send_
   const receiver = t.recv_
   const metadata = { countPresent: true, loginSent: false, datagrams: 0 }
@@ -82,7 +82,7 @@ export function directed(t, mac, extra) {
   const [handle] = listeners
   receiver.off('message', handle)
   const accept = (bytes, peer) => {
-    if (peer.address !== IP || peer.port !== 29808) return
+    if (peer.address !== ip || peer.port !== 29808) return
     metadata.datagrams++
     handle(bytes)
   }
@@ -95,9 +95,9 @@ export function directed(t, mac, extra) {
   sender.send = (buf, start, len, port, addr, done) => {
     check(port === 29808 && addr === '255.255.255.255' && typeof done === 'function',
       'chamada de transporte inesperada')
-    return sendTo(buf, start, len, port, IP, done)
+    return sendTo(buf, start, len, port, ip, done)
   }
-  const guard = requestGuard(mac, extra)
+  const guard = requestGuard(mac, extra, allowLogin)
   const send = t.send.bind(t)
   const receive = t.receiveAssembled.bind(t)
   let query

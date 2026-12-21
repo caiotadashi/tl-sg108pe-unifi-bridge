@@ -10,12 +10,17 @@ export function target() {
   return mac
 }
 
-export async function open(mac, { username, password }, extra = false) {
-  const transport = new UdpTransport('en0')
+export async function open(mac, { username, password }, extra = false, {
+  iface = 'en0', ip, source, client: previous
+} = {}) {
+  const transport = new UdpTransport(iface)
   try {
     await transport.start()
-    check(/^192\.168\.1\.\d+$/.test(transport.host.ip), 'interface de bancada incorreta')
-    const metadata = directed(transport, Buffer.from(mac.replaceAll(':', ''), 'hex'), extra)
+    check(source ? transport.host.ip === source.address &&
+      transport.host.mac.toString('hex') === source.mac.replaceAll(':', '').toLowerCase() :
+      /^192\.168\.1\.\d+$/.test(transport.host.ip), 'interface incorreta')
+    const metadata = directed(transport, Buffer.from(mac.replaceAll(':', ''), 'hex'),
+      extra, { ip, allowLogin: !previous })
     // Space out the utility's requests, including the two steps of login.
     const send = transport.send
     let last = -Infinity
@@ -25,24 +30,28 @@ export async function open(mac, { username, password }, extra = false) {
       await send(...args)
       last = performance.now()
     }
-    const client = new SwitchClient({ switchMac: mac, interface: 'en0', timeout: 6000, username, password })
+    const client = previous ??
+      new SwitchClient({ switchMac: mac, interface: iface, timeout: 6000, username, password })
     client.transport = transport
-    return { client, metadata, close: () => transport.close() }
+    return { client, metadata, close: () => {
+      transport.close()
+      client.transport = undefined
+    } }
   } catch (err) {
     transport.close()
     throw err
   }
 }
 
-export async function identify({ client, metadata }, mac) {
+export async function identify({ client, metadata }, mac, expected) {
   const info = await client.getInfo()
-  identity(info, mac, metadata.countPresent)
+  identity(info, mac, metadata.countPresent, expected)
 }
 
-export async function readPorts(client, phase = () => {}) {
+export async function readPorts(client, phase = () => {}, firmware) {
   phase('ports')
   const config = await client.getPorts()
   phase('stats')
   const stats = await client.getPortStatistics()
-  return { ...snapshot(config, stats), source: 'udp' }
+  return { ...snapshot(config, stats, undefined, firmware), source: 'udp' }
 }

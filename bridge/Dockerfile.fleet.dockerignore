@@ -1,0 +1,16 @@
+**
+!go.mod
+!go.sum
+!*.go
+*_test.go
+!status.html
+!web/
+!web/*.html
+!web/*.css
+!web/*.js
+!web/*.mjs
+!udp/
+!udp/package.json
+!udp/package-lock.json
+!udp/*.mjs
+udp/*.test.mjs
