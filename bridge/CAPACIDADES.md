@@ -1,6 +1,6 @@
 # Capacidades da bridge
 
-A unidade é um TL-SG108PE UN V5.0 com firmware 20220531. Hoje o coletor lê Port Statistics pela interface web e o painel local exibe uma amostra filtrada. O UniFi recebe o estado de um US 8 virtual. A única escrita física demonstrada foi o ciclo administrativo supervisionado da porta 3. A porta estava sem link, então o efeito sobre o encaminhamento e a alimentação continua sem medição. [Implementação e ensaio da bridge](README.md#fluxo-e-limites).
+A unidade é um TL-SG108PE UN V5.0 com firmware 20220531. O coletor lê as tabelas de portas e estatísticas por UDP. O painel local exibe uma amostra filtrada e o UniFi recebe o estado de um US 8 virtual. A única escrita física demonstrada foi o ciclo administrativo supervisionado da porta 3 em um ensaio web anterior. A porta estava sem link, então o efeito sobre o encaminhamento e a alimentação continua sem medição. [Implementação e ensaio da bridge](README.md#fluxo-e-limites).
 
 ## Evidência no equipamento de teste
 

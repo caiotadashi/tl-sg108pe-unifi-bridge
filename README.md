@@ -6,22 +6,23 @@ A [bridge em Docker](bridge/README.md) integra este switch ao [UniFi de laborat�
 
 ## O que funciona
 
-- [Leitura direta via UDP](bridge/udp/README.md) confirmada nas oito portas do build 20220531. O comparador de 120 s ainda precisa de uma janela válida. A bridge ativa continua usando o Ardia. [Análise offline](ANALISE.md#gerenciamento-easy-smart-por-udp) e [funções disponíveis](bridge/CAPACIDADES.md).
+- [Leitura contínua via UDP](bridge/udp/README.md) nas oito portas do build 20220531, sem navegador. A comparação com o painel web passou para os oito links e os 32 contadores em 47 s. [Análise offline](ANALISE.md#gerenciamento-easy-smart-por-udp) e [funções disponíveis](bridge/CAPACIDADES.md).
 - [Mapeamento do firmware](ANALISE.md) com validação de dois builds da TP-Link por SHA-256.
 - [Comparação de arquivos de leitura de U3](RECUPERACAO.md#comparar-duas-leituras-no-mac) com conferência de tamanho, conteúdo, SHA-256 e indícios do build de fábrica. Testada apenas com dados sintéticos.
 - [Módulo C para 8051](embedded/ports.c) que interpreta o estado administrativo das portas a partir de um `system_cfg` completo, já autenticado e decodificado.
 - [Teste integrado](tests/protocol/lab_test.go) que simula a adoção, entrega uma configuração, executa a alteração da porta 3 com código do firmware em uCsim e verifica o estado das oito portas antes de confirmar a versão.
 - [Controladora de laboratório](controller/README.md) UniFi Network 10.6.109 em Docker. As portas publicadas estão restritas ao Mac. O US 8 virtual voltou a responder após a recriação do contêiner. O teste físico confirmou a desativação e a reativação da porta 3 nas telas Port Setting e Port Statistics do TP-Link.
-- [Coleta pelo Ardia e serviços Docker](bridge/README.md). O Mac precisa manter a sessão autenticada do switch. As oito portas são lidas a cada ciclo. Após 120 s sem leitura válida, os anúncios param. Ignore a oferta de atualização da versão fictícia do US 8.
+- [Coletor no Mac e serviços Docker](bridge/README.md). O Mac entrega à bridge uma amostra validada a cada 15 s mais o tempo de resposta. Após 120 s sem leitura válida, os anúncios param. Ignore a oferta de atualização da versão fictícia do US 8.
 
 O protótipo embarcado é independente da bridge. Os módulos C de portas, HTTP, telemetria, sessão e diário de recuperação são experimentos de bancada. A integração de teste usa Go para simular o protocolo e Python para acionar o uCsim. Falta integrá-los ao transporte, armazenamento e memória do hardware. O arquivo `lab.ihx` serve exclusivamente para o simulador. Não existe imagem pronta para gravação.
 
 ## Operar a bridge
 
-Rode na raiz. O [guia da bridge](bridge/README.md) detalha como parar e retomar o coletor e os contêineres.
+Rode na raiz. `verify` confere o último ciclo sem consultar o switch. Após uma parada completa, use `rtk proxy sh bridge/lab.sh start --terminal`. Se os contêineres já estiverem funcionando e o coletor estiver parado, use `rtk proxy sh bridge/lab.sh udp`. O [guia da bridge](bridge/README.md) detalha os requisitos e o uso opcional das Chaves do macOS.
 
 ```sh
 rtk proxy sh bridge/lab.sh status
+rtk proxy sh bridge/lab.sh verify
 rtk proxy sh bridge/lab.sh test
 ```
 

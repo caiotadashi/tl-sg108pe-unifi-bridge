@@ -1,6 +1,16 @@
 # Leitura Easy Smart via UDP no Mac
 
-O cliente de bancada lê um TL-SG108PE UN V5.0, build `1.0.0 Build 20220531 Rel.35386`, em `192.168.1.3` pela interface `en0`. O endereço físico vem de `.analise/bridge/mac`, como no [coletor do Ardia](../README.md#preparar-outra-bancada-e-testar). A execução é pontual. Os contêineres continuam recebendo as amostras web.
+O cliente de bancada lê um TL-SG108PE UN V5.0, build `1.0.0 Build 20220531 Rel.35386`, em `192.168.1.3` pela interface `en0`. O endereço físico vem de `.analise/bridge/mac`. O serviço no Mac alimenta a bridge Docker sem depender de uma sessão web. As opções de consulta pontual são separadas do serviço.
+
+## Serviço contínuo
+
+Na raiz do projeto, use `rtk proxy sh bridge/lab.sh start --terminal` para iniciar o conjunto ou `rtk proxy sh bridge/lab.sh udp` se os contêineres estiverem ativos e o coletor parado. Os dois campos do terminal são ocultos. Para usar uma senha já cadastrada nas Chaves, escolha `start --chaves` ou `udp --chaves`. A [operação da bridge](../README.md#operação-neste-mac) inclui parada e contingência manual.
+
+1. O [supervisor Python](../udp_service.py) usa a mesma trava da coleta web e recusa a inicialização durante uma reversão pendente. A credencial passa por pipes privados até o [leitor Node](worker.mjs), que a mantém em memória para a sessão e a reconexão. O diretório montado no Docker recebe apenas a amostra filtrada.
+2. O [monitor](monitor.mjs) confere IP, MAC, modelo e firmware antes do login. Mantém a sessão aberta e espera 15 s entre leituras das duas tabelas. Os pedidos têm intervalo mínimo de 250 ms e prazo individual de 6 s. O serviço exclui as consultas opcionais.
+3. Se uma tabela não responder, o monitor descarta a leitura incompleta e repete o par após 1 s e depois 5 s. Se já houve uma amostra válida nessa sessão, a perda persistente de comunicação leva a nova identificação com esperas progressivas, com intervalo mínimo de 60 s entre sessões. Uma recusa explícita, uma resposta incompatível ou um login de resultado incerto encerram o serviço. A verificação de identidade e o pedido inicial de sessão podem ser repetidos antes do envio da credencial.
+4. O supervisor valida esquema, horários, oito índices, links, estados e 32 contadores. Após iniciar, reconectar ou passar mais de 35 s sem amostra, requer duas leituras válidas de 10 a 35 s entre si. Só então substitui atomicamente `.analise/bridge/in/ports.json`. A hora da última amostra válida é preservada quando falta uma resposta. Após 120 s a bridge suspende anúncios.
+5. Execute `rtk proxy sh bridge/lab.sh verify` para verificar o ciclo recente sem enviar pacotes ao switch. Se houver uma falha, consulte `.analise/bridge/udp.log`. O diagnóstico distingue perda de estado, estatísticas, identificação, pedido de sessão e autenticação. Evite reiniciar em laço se o login falhar.
 
 ## Resultado de 21/12/2026
 
@@ -18,6 +28,8 @@ O pedido opcional de IGMP expirou e interrompeu as outras consultas opcionais. U
 
 Uma segunda comparação com uma referência de 4 s, sem consultas opcionais, passou em uma janela de 47 s. O estado administrativo e o link de cada porta coincidiram e os 32 contadores ficaram entre as duas leituras web. Na porta 8, a amostra UDP indicou 11.647 pacotes transmitidos, 113.288 recebidos e nenhum erro.
 
+Com o coletor web parado, a bridge publicou nove amostras distintas em 132 s. Para cada uma, o relatório continha a mesma amostra do arquivo de entrada, adoção ativa e HTTP 200 da controladora. Os intervalos foram 16, 15, 16, 15, 16, 23, 15 e 16 s. A consulta de contadores expirou no ciclo de 23 s. A leitura se recuperou na mesma sessão. A recuperação após perda prolongada e troca de sessão foi exercitada em testes sintéticos, sem desconectar o cabo da unidade.
+
 ## Preparação e testes offline
 
 Use Node.js 22 ou superior na raiz do projeto. Os testes usam dados artificiais.
@@ -28,6 +40,8 @@ rtk proxy npm test --prefix bridge/udp
 ```
 
 ## Consulta pontual
+
+O cliente avulso recusa a execução com o coletor UDP ativo para evitar competição pela porta local. Nesse caso use `verify` ou consulte o [painel](http://127.0.0.1:18081/).
 
 Use somente na rede de gestão de confiança desta bancada. O transporte antigo do Easy Smart não oferece as garantias de uma conexão TLS moderna. A verificação de endereço, modelo e build evita enviar credenciais ao equipamento errado por engano. Ela não autentica criptograficamente o equipamento. O firmware de 2023 alterou o protocolo. [Histórico do V5](https://www.tp-link.com/us/support/download/tl-sg108pe/v5/).
 

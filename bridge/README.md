@@ -6,11 +6,11 @@ Por padrão a integração apenas lê o TP-Link. O [controle supervisionado](por
 
 ## Leitura direta das oito portas
 
-O [cliente experimental Easy Smart](udp/README.md) conseguiu ler estado, link e 32 contadores por UDP unicast no firmware de fábrica de maio de 2022. Ele é executado no Mac, separadamente dos contêineres. O ensaio não alimenta o painel nem o UniFi. A coleta web segue como fonte ativa. Consulte a [matriz de funções e evidências](CAPACIDADES.md) para distinguir os recursos do switch dos que a bridge implementa.
+O [coletor Easy Smart](udp/README.md) do Mac consulta o switch por UDP unicast. A bridge Docker usa essas leituras para o painel e os anúncios do US 8 virtual. É possível fechar o Ardia durante a operação. A tela mostra **Easy Smart · UDP** junto à hora da amostra. O HTTP 200 indica a resposta da controladora UniFi a um anúncio. Consulte a [matriz de funções e evidências](CAPACIDADES.md) para distinguir os recursos do switch dos que a bridge implementa.
 
 ## Teste supervisionado da porta 3
 
-O ciclo já foi validado em 21/12/2026 e encerrado com a porta 3 habilitada. O controle físico só fica ativo durante a execução de `--cycle`. A aba dedicada do Ardia precisa estar autenticada no TL-SG108PE. Mantenha a porta 3 livre e a porta 8 como único link, a 1 Gb/s full duplex. Confira o identificador da aba no Mac antes de repetir. Na bancada foi `t361`.
+O ciclo já foi validado em 21/12/2026 e encerrado com a porta 3 habilitada. Esse ensaio separado depende da interface web. O programa recusa o ensaio enquanto o serviço UDP estiver ativo. A aba dedicada do Ardia precisa estar autenticada no TL-SG108PE. Mantenha a porta 3 livre e a porta 8 como único link, a 1 Gb/s full duplex. Confira o identificador da aba no Mac antes de repetir. Na bancada foi `t361`.
 
 1. Na raiz, `rtk proxy python3 -m bridge.porta3 --tab t361 --check` confere a identidade, o perfil e a seleção exclusiva da porta 3 sem enviar o formulário.
 2. Para iniciar um novo ciclo físico, rode `rtk proxy python3 -m bridge.porta3 --tab t361 --cycle`. Aguarde o aviso de que o programa aceita um novo pedido. O coletor normal cede a aba ao processo supervisionado.
@@ -25,10 +25,11 @@ Uma pendência em `.analise/bridge/porta3.pendente` impede novos ciclos. Com a s
 
 ## Operação neste Mac
 
-Com o Docker Desktop em execução, rode na raiz do projeto. O comando `status` mostra os processos. Confira também a hora da leitura e o último HTTP no painel.
+Com o Docker Desktop em execução, rode na raiz do projeto. O comando `status` mostra os processos. O comando `verify` exige um coletor UDP ativo, uma amostra recente das oito portas no painel, adoção e HTTP 200 em um anúncio recente. Ele consulta somente arquivos locais.
 
 ```sh
 rtk proxy sh bridge/lab.sh status
+rtk proxy sh bridge/lab.sh verify
 ```
 
 Para parar o coletor, a bridge e o painel, preservando a controladora, o banco e a sessão de adoção, use
@@ -37,20 +38,22 @@ Para parar o coletor, a bridge e o painel, preservando a controladora, o banco e
 rtk proxy sh bridge/lab.sh stop
 ```
 
-Para voltar após uma parada, mantenha uma aba dedicada do Ardia em `http://192.168.1.3/`, autenticada na interface do TL-SG108PE. Verifique o identificador atual. Na bancada era `t361`. Substitua-o no comando se a aba mudar.
+Para voltar após uma parada, use o primeiro comando abaixo. O terminal pede o usuário e a senha atuais do switch com entrada oculta. Aguarde a confirmação do segundo ciclo e até 10 s para o próximo anúncio.
 
 ```sh
-rtk proxy ardia browse tab list | rtk proxy grep 'TL-SG108PE'
-rtk proxy sh bridge/lab.sh start t361
+rtk proxy sh bridge/lab.sh start --terminal
+rtk proxy sh bridge/lab.sh verify
 ```
 
-Se apenas a coleta parou, entre novamente pelo Ardia e rode `rtk proxy sh bridge/lab.sh collect t361`. Para trocar de aba enquanto o coletor está ativo, pare-o primeiro com `rtk proxy python3 bridge/coletar.py --stop`. Há uma trava contra duas coletas simultâneas. Para acompanhar no terminal, use `rtk proxy python3 bridge/coletar.py --tab t361 --watch` em vez de `collect`.
+Se apenas a coleta parou, use `rtk proxy sh bridge/lab.sh udp`. Se já houver uma senha no serviço das [Chaves do macOS](udp/README.md#consulta-pontual), use `udp --chaves` ou `start --chaves`. O nome de usuário ainda será solicitado. O comando `start` sem argumento atualiza os contêineres e preserva o coletor em execução. `stop-collector` encerra só a coleta. A mesma trava protege ambas as fontes.
 
-A coleta fica em segundo plano no Mac até uma falha de leitura, parada manual ou fim da sessão do sistema. Não há inicialização automática no login. Mantenha o Mac acordado e a aba dedicada aberta. A bridge não guarda a senha do TP-Link e não automatiza o login. O coletor alterna entre **System** e **Monitoring** nessa aba. Evite usá-la para outras tarefas.
+A coleta roda em segundo plano com o Mac acordado. Após uma reinicialização do Mac é preciso iniciá-la novamente. Em caso de falha, confira `.analise/bridge/udp.log`. Não há tentativa automática de login depois de uma recusa ou de um login sem resposta válida. O serviço evita alternar silenciosamente de fonte.
+
+O modo web fica disponível para comparação ou contingência manual. Com o UDP parado, autentique-se em `http://192.168.1.3/` em uma aba dedicada do Ardia e use `rtk proxy sh bridge/lab.sh collect t361`, substituindo `t361` pela aba correta. Nesse modo o painel indica **Web · Ardia** e a aba precisa permanecer aberta.
 
 ## Fluxo e limites
 
-1. O [coletor](coletar.py) usa [Ardia](read.js) no Mac. Confere endereço, MAC local, modelo `TL-SG108PE 5.0` e build `1.0.0 Build 20220531 Rel.35386`. Lê as oito linhas de Port Statistics e aguarda 45 s entre coletas. Registra habilitação, link, velocidade, duplex e quadros bons e com erro em ambos os sentidos. A leitura não mede bytes, taxa de tráfego, potência ou clientes conectados. Um valor zero de tráfego na interface UniFi não mede uso real.
+1. O [serviço de leitura UDP](udp_service.py) supervisiona o [cliente Node](udp/monitor.mjs) no Mac. O cliente confere endereço, MAC local, modelo `TL-SG108PE 5.0` e build `1.0.0 Build 20220531 Rel.35386`. Consulta estado e estatísticas das oito portas, com 15 s de espera entre ciclos. Registra habilitação, link, velocidade, duplex e quadros bons e com erro em ambos os sentidos. A leitura não mede bytes, taxa de tráfego, potência ou clientes conectados.
 2. Cada amostra substitui atomicamente `.analise/bridge/in/ports.json`. O [serviço Go](main.go) monta essa pasta somente para leitura e participa apenas de uma rede interna com a controladora. Anuncia o estado a cada 10 s. Não segue redirecionamentos. Se a entrada falhar na validação ou passar de 120 s, interrompe os anúncios até receber dados válidos. O UniFi pode demorar a marcar o dispositivo como offline.
 3. O [perfil](plan.go) pode alterar a habilitação das portas virtuais 1 a 7. Um perfil completo sem uma determinada substituição volta a espelhar a porta física. Perfis com estado inválido ou que tentem modificar a porta 8 são recusados integralmente. Essa porta é o caminho de gestão presumido nesta bancada. Se mudar o cabeamento, pare a bridge e reveja o mapeamento. Outras configurações do UniFi são descartadas. A versão confirmada representa somente o subconjunto implementado no emulador.
 4. O [painel](status.html) lê apenas o relatório filtrado. Disponibiliza `/` e `/status.json` para leitura em `127.0.0.1:18081`. Atualiza a cada 5 s e identifica amostras vencidas. Os dados exibidos são visíveis a usuários locais do Mac. O painel não recebe a chave de adoção, o MAC físico nem a sessão do navegador.
@@ -59,9 +62,10 @@ A pasta privada `.analise/bridge/state` preserva a sessão virtual. Não publiqu
 
 ## Preparar outra bancada e testar
 
-O script usa RTK, Docker Desktop para Apple Silicon, Ardia, Python 3.10+ e Go 1.27.4 em `PATH` ou `.analise/go/bin/go`. Para uma cópia nova, primeiro prepare a [controladora local](../controller/README.md) e conclua o assistente. Na raiz, crie em `.analise/bridge/mac` um arquivo privado com apenas o MAC da unidade de teste, em seis pares hexadecimais separados por dois-pontos. Este Mac já está configurado. O endereço, modelo e firmware estão fixados no coletor e no validador. Use uma única instância desse MAC virtual por controladora.
+O script usa RTK, Docker Desktop para Apple Silicon, Node.js 22+, Python 3.10+ e Go 1.27.4 em `PATH` ou `.analise/go/bin/go`. Para uma cópia nova, primeiro prepare a [controladora local](../controller/README.md) e conclua o assistente. Na raiz, crie em `.analise/bridge/mac` um arquivo privado com apenas o MAC da unidade de teste, em seis pares hexadecimais separados por dois-pontos. Este Mac já está configurado. O endereço, modelo e firmware estão fixados no coletor e no validador. Use uma única instância desse MAC virtual por controladora.
 
 ```sh
+rtk proxy npm ci --prefix bridge/udp --ignore-scripts --no-audit --no-fund
 rtk proxy sh bridge/lab.sh test
 rtk proxy sh bridge/lab.sh build
 ```

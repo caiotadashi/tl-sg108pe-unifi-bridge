@@ -32,7 +32,7 @@ saída
 
 O pacote oficial de abril de 2022 foi aberto no Linux sem executar o instalador. O `unshield` extraiu o aplicativo em memória temporária. O `javap` mostrou que `PortStatisticsController.onRefresh` prepara a consulta e chama `sendBean`. A página de configuração de portas e seu manipulador também usam `sendBean`, que inicia o componente de transporte. Há chamadas de envio e recepção em `DatagramSocket`. Os campos iniciais de `transfer.From` apontam para 29808 como destino e 29809 como porta local em um dos caminhos. Isso sustenta que o transporte serve à gestão além da descoberta. Não foi determinada a seleção de todos os modos de transporte, nem foi validada uma sessão de rede.
 
-**Limite de compatibilidade.** O aparelho está no build 20220531 Rel.35386, anterior às quatro imagens examinadas. A [página oficial da V5](https://www.tp-link.com/us/support/download/tl-sg108pe/v5/) inclui a V5 no utilitário de 2022 e registra mudança de protocolo no firmware 20230218 e no utilitário 1.3.13.0. A continuidade das portas UDP não garante mensagens ou sessões idênticas. Nenhuma das evidências confirma SNMP, SSH ou Telnet. Antes de migrar a bridge, comparar uma leitura autenticada de estatísticas pelo utilitário com a interface web na unidade atual, sem mudar portas ou firmware.
+**Limite de compatibilidade.** O aparelho está no build 20220531 Rel.35386, anterior às quatro imagens examinadas. A [página oficial da V5](https://www.tp-link.com/us/support/download/tl-sg108pe/v5/) inclui a V5 no utilitário de 2022 e registra mudança de protocolo no firmware 20230218 e no utilitário 1.3.13.0. A continuidade das portas UDP não garante mensagens ou sessões idênticas. Nenhuma das evidências confirma SNMP, SSH ou Telnet. A comparação com o painel web abaixo se aplica apenas à unidade e ao build testados.
 
 ### Ensaio de leitura na unidade de maio de 2022
 
@@ -41,6 +41,8 @@ Em 21/12/2026, o [cliente de bancada](bridge/udp/README.md) validou a identidade
 A primeira autenticação foi recusada e outra excedeu 3 s. Com a conta atual informada pelo proprietário e prazo de 6 s, uma sessão completou o login e as duas consultas. Os dados não isolam a causa da diferença. A primeira consulta adicional, de IGMP, expirou. Uma identificação avulsa posterior também expirou. A aba web estava na tela de login quando conferida e o coletor já havia perdido a última atualização antes da amostra UDP. Não foi determinado se as sessões interferem entre si.
 
 A leitura das 16h34min18s teve oito portas habilitadas e apenas a porta 8 com link 1000Full. Os 32 contadores ficaram nos intervalos delimitados pelas leituras web das 16h32min52s e 16h36min27s. A janela de 215 s excedeu o critério de 120 s do comparador. A coleta HTTP e os anúncios ao UniFi foram restabelecidos. Nenhum comando de alteração foi solicitado ao switch.
+
+Uma comparação posterior passou em 47 s para os oito estados, links e 32 contadores. Após a migração para o [coletor UDP contínuo](bridge/udp/README.md#serviço-contínuo), o painel e a bridge confirmaram nove amostras distintas durante 132 s com o coletor web parado. A perda de uma resposta de estatísticas foi recuperada na mesma sessão.
 
 ### Reprodução offline
 
