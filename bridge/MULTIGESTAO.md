@@ -7,7 +7,7 @@ O painel separa o inventário, a coleta UDP e o anúncio ao UniFi. O modo de ser
 Em **Adicionar switch**, informe o nome e, se desejar, o ambiente. No Mac é possível salvar um rascunho, editar e exportar um JSON. O cartão da bancada recebe dados do coletor local e fica protegido. No servidor, escolha **Importar**, revise os campos e salve. O servidor atribui uma nova identidade virtual ao importar. Importar duas vezes com o mesmo IP ou MAC gera conflito.
 
 - Confira TL-SG108PE **5.0** em System Info. Copie o IPv4 privado, o MAC físico e a versão completa, incluindo Build e Rel. A leitura em hardware foi verificada nos builds `1.0.0 Build 20220531 Rel.35386` e `1.0.0 Build 20230218 Rel.51358`. Outros builds dependem de validação.
-- Identifique a porta que leva à rede. A seleção de uplink afeta a representação no painel e no UniFi.
+- Identifique a porta que leva à rede. A seleção de uplink afeta a representação no painel e no UniFi. Para corrigir uma seleção durante a coleta, use **Pausar**, **Editar**, **Uplink** e **Salvar alterações**. Depois, use **Iniciar coleta** e informe a conta outra vez. A pausa interrompe a telemetria e os anúncios, sem interromper o tráfego físico.
 - Use o IP da controladora que atende a TCP 8080. A bridge compõe o caminho `/inform`. A porta HTTPS da interface administrativa é independente.
 - O JSON inclui informações privadas da rede. Ele omite a conta, a senha, o ID local, o MAC virtual e a sessão UniFi. Guarde-o em local privado.
 
