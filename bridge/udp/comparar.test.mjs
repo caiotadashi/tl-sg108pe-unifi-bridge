@@ -48,6 +48,8 @@ test('compara por índice, preserva uint64 e aceita a janela de 120 s', (t) => {
 });
 
 const casos = [
+  ['UDP como referência web', ([,, depois]) => { depois.source = 'udp'; }, /origem/],
+  ['web como UDP', ([, udp]) => { udp.source = 'ardia'; }, /origem/],
   ['ordem invertida', ([, udp]) => { udp.observed = 99; }, /fora da ordem/],
   ['janela longa', ([,, depois]) => { depois.observed = 221; }, /superior a 120/],
   ['modelo divergente', ([, udp]) => { udp.model = 'outro'; }, /modelo ou firmware/],

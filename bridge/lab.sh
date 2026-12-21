@@ -22,11 +22,21 @@ lab_build() {
     lab_compose build bridge
 }
 
+lab_udp() {
+    case "$1" in
+        --terminal|--chaves) ;;
+        *) echo 'Selecione --terminal ou --chaves.' >&2; exit 2 ;;
+    esac
+    rtk proxy node --input-type=module -e 'await import("./bridge/udp/sessao.mjs")'
+    rtk proxy python3 -m bridge.udp_service "$1"
+}
+
 case "${1:-}" in
     test)
         rtk proxy "$go_cmd" -C bridge test -count=1 ./...
         rtk proxy "$go_cmd" -C bridge vet ./...
-        rtk proxy python3 -m unittest bridge.test_coletar bridge.test_porta3
+        rtk proxy python3 -m unittest bridge.test_coletar bridge.test_porta3 bridge.test_udp_service
+        rtk proxy node --test --test-reporter=dot bridge/udp/*.test.mjs
         ;;
     build)
         lab_build
@@ -41,9 +51,20 @@ case "${1:-}" in
             rtk proxy docker network connect --alias unifi "$network" "$controller"
         fi
         lab_compose up -d --no-deps bridge panel
-        if [ -n "${2:-}" ]; then
-            rtk proxy python3 bridge/coletar.py --tab "$2" --background
-        fi
+        case "${2:-}" in
+            '') rtk proxy python3 bridge/coletar.py --status ;;
+            --terminal|--chaves) lab_udp "$2" ;;
+            *) rtk proxy python3 bridge/coletar.py --tab "$2" --background ;;
+        esac
+        ;;
+    udp)
+        lab_udp "${2:---terminal}"
+        ;;
+    stop-collector)
+        rtk proxy python3 bridge/coletar.py --stop
+        ;;
+    verify)
+        rtk proxy python3 -m bridge.udp_service --verify
         ;;
     collect)
         rtk proxy python3 bridge/coletar.py --tab "${2:?informe a aba dedicada, por exemplo t361}" --background
@@ -57,7 +78,7 @@ case "${1:-}" in
         lab_compose ps --format '{{.Service}} {{.State}} {{.Ports}}'
         ;;
     *)
-        echo 'Uso: rtk proxy sh bridge/lab.sh test | build | start [aba] | collect aba | status | stop' >&2
+        echo 'Uso: rtk proxy sh bridge/lab.sh test | build | start [--terminal|--chaves|aba] | udp [--terminal|--chaves] | collect aba | status | verify | stop-collector | stop' >&2
         exit 2
         ;;
 esac

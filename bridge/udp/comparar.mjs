@@ -55,6 +55,9 @@ function lerSnapshot(caminho, nome) {
 }
 
 function comparar(antes, udp, depois) {
+  exigir((antes.source === undefined || antes.source === 'ardia') &&
+    (depois.source === undefined || depois.source === 'ardia') &&
+    (udp.source === undefined || udp.source === 'udp'), 'origem de leitura incorreta');
   exigir(antes.observed <= udp.observed && udp.observed <= depois.observed,
     'instantes fora da ordem esperada');
   exigir(depois.observed - antes.observed <= 120, 'janela superior a 120 segundos');

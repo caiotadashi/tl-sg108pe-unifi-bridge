@@ -34,6 +34,12 @@ def running():
     return False
 
 
+def active_source():
+    if not running():
+        return None
+    return "udp" if (WORK / "coletor.lock").read_text().strip() == "udp" else "ardia"
+
+
 def background(tab):
     if running():
         sys.exit("Já existe um coletor ativo. Para trocar a aba, use --stop antes.")
@@ -101,6 +107,7 @@ def coleta(tab, mac):
                 or any(type(port[c]) is not int or not 0 <= port[c] < 2**53 for c in counters)):
             raise ValueError("Porta inválida")
     info["observed"] = int(time.time())
+    info["source"] = "ardia"
     return info
 
 
@@ -126,7 +133,9 @@ def main():
     if args.stop:
         return stop()
     if args.status:
-        print("Coletor ativo." if running() else "Coletor parado.")
+        source = active_source()
+        print({"udp": "Coletor UDP ativo.", "ardia": "Coletor web ativo (Ardia).",
+               None: "Coletor parado."}[source])
         return
     if not args.tab:
         parser.error("informe a aba dedicada com --tab")
@@ -137,6 +146,10 @@ def main():
     guard = lock()
     if guard is None:
         sys.exit("Já existe um coletor ativo.")
+    guard.seek(0)
+    guard.truncate()
+    guard.write("ardia")
+    guard.flush()
     STOP.unlink(missing_ok=True)
     mac = (WORK / "mac").read_text().strip().upper()
     while True:

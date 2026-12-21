@@ -3,8 +3,9 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { SwitchClient, UdpTransport, TlvType as T } from 'tplink-escp'
-import { check, directed, identity, optional, ReadError, snapshot } from './leitura.mjs'
+import { TlvType as T } from 'tplink-escp'
+import { check, optional, ReadError } from './leitura.mjs'
+import { identify, open, readPorts, target } from './sessao.mjs'
 import { credentials } from './credencial.mjs'
 
 const args = process.argv.slice(2)
@@ -52,9 +53,13 @@ async function main() {
   check((args.length === 1 && mode === '--identificar') ||
     (['--janela', '--terminal', '--chaves'].includes(mode) && flags.length === Number(extra) + Number(compare)),
     'use --identificar ou (--janela | --terminal | --chaves) [--capacidades] [--comparar]')
-  const mac = readFileSync(new URL('../../.analise/bridge/mac', import.meta.url), 'utf8').trim().toUpperCase()
-  check(/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac) && !(parseInt(mac.slice(0, 2), 16) & 1) &&
-    mac !== '00:00:00:00:00:00', 'MAC local inválido')
+  const mac = target()
+  const active = execFileSync('python3', ['-c',
+    'from bridge.coletar import active_source; print(active_source() or "none")'], {
+    cwd: new URL('../../', import.meta.url), encoding: 'utf8'
+  }).trim()
+  check(active !== 'udp', 'serviço UDP já ativo, use o comando verify')
+  if (compare) check(active === 'ardia', 'inicie o coletor web para comparar')
   phase = 'credencial local'
   const auth = mode === '--identificar' ? {username: '', password: ''} : credentials(mode)
   const http = new URL('../../.analise/bridge/in/ports.json', import.meta.url)
@@ -63,22 +68,19 @@ async function main() {
   if (compare) {
     phase = 'referência HTTP'
     const before = readFileSync(http)
-    const age = Date.now()/1000 - JSON.parse(before).observed
+    const reference = JSON.parse(before)
+    check(!reference.source || reference.source === 'ardia', 'referência não veio da web')
+    const age = Date.now()/1000 - reference.observed
     check(age >= 0 && age <= 50, 'aguarde uma amostra HTTP com até 50 segundos')
     capture = mkdtempSync(new URL('../../.analise/udp-', import.meta.url))
     writeFileSync(join(capture, 'antes.json'), before, { mode: 0o600 })
   }
   phase = 'transporte UDP'
-  const transport = new UdpTransport('en0')
+  const session = await open(mac, auth, extra)
   try {
-    await transport.start()
-    check(/^192\.168\.1\.\d+$/.test(transport.host.ip), 'interface de bancada incorreta')
-    const metadata = directed(transport, Buffer.from(mac.replaceAll(':', ''), 'hex'), extra)
-    const client = new SwitchClient({ switchMac: mac, interface: 'en0', timeout: 6000, ...auth })
-    client.transport = transport
+    const { client, metadata } = session
     phase = 'identificação sem login'
-    const info = await client.getInfo()
-    identity(info, mac, metadata.countPresent)
+    await identify(session, mac)
     console.error('IP, MAC, modelo e firmware conferidos.',
       metadata.countPresent ? 'Oito portas anunciadas.' : 'Contagem ausente na identificação.')
     if (mode === '--identificar') return
@@ -93,10 +95,8 @@ async function main() {
       }
       throw error
     }
-    phase = 'estado das portas'
-    const config = await client.getPorts()
-    phase = 'estatísticas'
-    sample = snapshot(config, await client.getPortStatistics())
+    phase = 'leitura das portas e estatísticas'
+    sample = await readPorts(client)
     if (compare) writeFileSync(join(capture, 'udp.json'), JSON.stringify(sample), { mode: 0o600 })
     if (extra) {
       phase = 'capacidades opcionais'
@@ -107,7 +107,7 @@ async function main() {
       }
     }
   } finally {
-    transport.close()
+    session.close()
   }
   if (compare) {
     phase = 'comparação HTTP'

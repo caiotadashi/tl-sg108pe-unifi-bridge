@@ -167,7 +167,9 @@ def main():
     os.umask(0o077)
     sw = Switch(args.tab)
     c.script_leitura(args.tab, sw.mac)
-    resume = c.running()
+    source = c.active_source()
+    require(source != "udp", "Coletor UDP em leitura. Encerre-o antes do ensaio web supervisionado.")
+    resume = source == "ardia"
     if resume:
         c.stop()
     guard = c.lock()
