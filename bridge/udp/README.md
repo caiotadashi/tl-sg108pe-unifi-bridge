@@ -16,6 +16,8 @@ As oito portas estavam habilitadas. As portas 1 a 7 estavam sem link e com conta
 
 O pedido opcional de IGMP expirou e interrompeu as outras consultas opcionais. Uma identificação posterior também expirou. A [matriz de capacidades](../CAPACIDADES.md) distingue os controles observados na interface web dos que já foram lidos via UDP. O resultado não garante coleta contínua ou coexistência das duas sessões.
 
+Uma segunda comparação com uma referência de 4 s, sem consultas opcionais, passou em uma janela de 47 s. O estado administrativo e o link de cada porta coincidiram e os 32 contadores ficaram entre as duas leituras web. Na porta 8, a amostra UDP indicou 11.647 pacotes transmitidos, 113.288 recebidos e nenhum erro.
+
 ## Preparação e testes offline
 
 Use Node.js 22 ou superior na raiz do projeto. Os testes usam dados artificiais.

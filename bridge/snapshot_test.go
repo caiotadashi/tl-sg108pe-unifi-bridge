@@ -8,6 +8,34 @@ import (
 	"time"
 )
 
+func TestSnapshotSource(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	legacy := string(loopSnapshot(t, now))
+	for _, test := range []struct {
+		name, value, want string
+		valid             bool
+	}{
+		{name: "legacy", valid: true},
+		{name: "udp", value: `"udp"`, want: "udp", valid: true},
+		{name: "ardia", value: `"ardia"`, want: "ardia", valid: true},
+		{name: "unknown", value: `"http"`},
+		{name: "empty", value: `""`},
+		{name: "null", value: "null"},
+		{name: "number", value: "1"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			input := legacy
+			if test.value != "" {
+				input = `{"source":` + test.value + "," + legacy[1:]
+			}
+			result, err := ParseSnapshot([]byte(input), now)
+			if (err == nil) != test.valid || result.Source != test.want {
+				t.Fatalf("source = %q, error = %v", result.Source, err)
+			}
+		})
+	}
+}
+
 func TestParseSnapshot(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	snapshot := Snapshot{

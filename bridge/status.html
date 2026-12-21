@@ -122,7 +122,8 @@ function render() {
   const outcome = lastStatus.last_http > 0 ? 'HTTP ' + lastStatus.last_http : 'Sem resposta HTTP'
   put('inform', lastStatus.last_attempt > 0 ? outcome + ' · ' + showTime(lastStatus.last_attempt) : 'Aguardando')
   put('mac', lastStatus.virtual_mac || 'Aguardando')
-  put('observed', showTime(snapshot?.observed))
+  const source = snapshot?.source === 'udp' ? 'Easy Smart · UDP' : 'Web · Ardia'
+  put('observed', snapshot ? showTime(snapshot.observed) + ' · ' + source : 'Aguardando')
   put('identity', snapshot ? snapshot.model + ' · ' + snapshot.firmware : 'Aguardando leitura do TP-Link')
   put('inform-message', lastStatus.message || '')
   byId('inform-message').hidden = !lastStatus.message

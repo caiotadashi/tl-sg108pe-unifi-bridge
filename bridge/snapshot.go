@@ -19,6 +19,7 @@ type Snapshot struct {
 	Observed int64  `json:"observed"`
 	Model    string `json:"model"`
 	Firmware string `json:"firmware"`
+	Source   string `json:"source,omitempty"`
 	Ports    []Port `json:"ports"`
 }
 
@@ -63,10 +64,11 @@ func ParseSnapshot(data []byte, now time.Time) (Snapshot, error) {
 	}
 
 	var raw struct {
-		Observed *int64         `json:"observed"`
-		Model    *string        `json:"model"`
-		Firmware *string        `json:"firmware"`
-		Ports    []snapshotPort `json:"ports"`
+		Observed *int64          `json:"observed"`
+		Model    *string         `json:"model"`
+		Firmware *string         `json:"firmware"`
+		Source   json.RawMessage `json:"source"`
+		Ports    []snapshotPort  `json:"ports"`
 	}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -80,13 +82,19 @@ func ParseSnapshot(data []byte, now time.Time) (Snapshot, error) {
 	if *raw.Model != switchModel || *raw.Firmware != switchFirmware {
 		return Snapshot{}, errors.New("unsupported switch model or firmware")
 	}
+	var source string
+	if raw.Source != nil {
+		if err := json.Unmarshal(raw.Source, &source); err != nil || (source != "udp" && source != "ardia") {
+			return Snapshot{}, errors.New("unsupported snapshot source")
+		}
+	}
 	oldest := now.Add(-120 * time.Second)
 	newest := now.Add(5 * time.Second)
 	if *raw.Observed < oldest.Unix() || *raw.Observed > newest.Unix() || time.Unix(*raw.Observed, 0).Before(oldest) {
 		return Snapshot{}, errors.New("snapshot observation time outside accepted window")
 	}
 
-	snapshot := Snapshot{Observed: *raw.Observed, Model: *raw.Model, Firmware: *raw.Firmware, Ports: make([]Port, 0, 8)}
+	snapshot := Snapshot{Observed: *raw.Observed, Model: *raw.Model, Firmware: *raw.Firmware, Source: source, Ports: make([]Port, 0, 8)}
 	for i, port := range raw.Ports {
 		if port.Index == nil || port.Enabled == nil || port.Link == nil || port.TxGood == nil || port.TxBad == nil || port.RxGood == nil || port.RxBad == nil {
 			return Snapshot{}, fmt.Errorf("missing fields for port %d", i+1)

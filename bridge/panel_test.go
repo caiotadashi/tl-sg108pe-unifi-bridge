@@ -30,6 +30,7 @@ func TestPanelReadOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot.Observed -= 125
+	snapshot.Source = "udp"
 	if err := save(path, map[string]any{"snapshot": snapshot, "secret": "private-token"}); err != nil {
 		t.Fatal(err)
 	}
@@ -37,5 +38,8 @@ func TestPanelReadOnly(t *testing.T) {
 	var st Status
 	if json.Unmarshal([]byte(body), &st) != nil || !st.Stale || strings.Contains(body, "private-token") {
 		t.Fatal("old snapshot should be stale and unrelated fields should be discarded")
+	}
+	if st.Snapshot == nil || st.Snapshot.Source != "udp" {
+		t.Fatal("status should preserve the last snapshot's source")
 	}
 }
