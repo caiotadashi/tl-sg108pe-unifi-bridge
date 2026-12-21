@@ -1,0 +1,15 @@
+{
+  "name": "tl-sg108pe-udp-read",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "tplink-escp": "0.3.0"
+  }
+}

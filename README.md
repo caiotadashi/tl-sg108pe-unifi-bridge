@@ -6,8 +6,7 @@ A [bridge em Docker](bridge/README.md) integra este switch ao [UniFi de laborat�
 
 ## O que funciona
 
-- [Análise do protocolo Easy Smart por UDP](ANALISE.md#gerenciamento-easy-smart-por-udp) em contêiner Linux isolado. A bridge continua usando o Ardia até a validação do transporte na unidade de 2022.
-
+- [Leitura direta via UDP](bridge/udp/README.md) confirmada nas oito portas do build 20220531. O comparador de 120 s ainda precisa de uma janela válida. A bridge ativa continua usando o Ardia. [Análise offline](ANALISE.md#gerenciamento-easy-smart-por-udp) e [funções disponíveis](bridge/CAPACIDADES.md).
 - [Mapeamento do firmware](ANALISE.md) com validação de dois builds da TP-Link por SHA-256.
 - [Comparação de arquivos de leitura de U3](RECUPERACAO.md#comparar-duas-leituras-no-mac) com conferência de tamanho, conteúdo, SHA-256 e indícios do build de fábrica. Testada apenas com dados sintéticos.
 - [Módulo C para 8051](embedded/ports.c) que interpreta o estado administrativo das portas a partir de um `system_cfg` completo, já autenticado e decodificado.

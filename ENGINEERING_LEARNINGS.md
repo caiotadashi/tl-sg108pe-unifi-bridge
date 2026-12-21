@@ -3,7 +3,9 @@
 ## 2026-12-21 · Easy Smart por UDP
 
 - O texto `http` em minúsculas contém os bytes `74 70`, que também podem representar 29808. A busca desses bytes isoladamente produz falsos positivos. Confirmar a escrita completa, as chamadas e os diagnósticos de UDP. O [verificador Linux](analise_udp.py) confirmou as quatro imagens e as chamadas Java do utilitário oficial.
-- Os builds anteriores e posteriores à alteração de protocolo de fevereiro de 2023 mantêm as portas UDP. Separar a confirmação de transporte da compatibilidade da sessão. O build instalado ainda não foi testado via UDP. Ver [evidências](ANALISE.md#gerenciamento-easy-smart-por-udp).
+- Os builds anteriores e posteriores à alteração de protocolo de fevereiro de 2023 mantêm as portas UDP. No build 20220531, uma sessão unicast autenticada leu as duas tabelas de oito portas. A consulta adicional de IGMP expirou. Avaliar cada operação separadamente. Ver [evidências](ANALISE.md#ensaio-de-leitura-na-unidade-de-maio-de-2022).
+- A identificação omite `NUM_PORTS` e o cliente devolve zero nesse caso. Verificar a presença do campo antes de interpretar o valor. Rejeitar contagem explícita divergente e exigir os oito índices únicos nas duas tabelas. A versão 0.3.0 da biblioteca também usa broadcast por padrão. O [adaptador](bridge/udp/leitura.mjs) restringe o destino e valida a lista de campos, inclusive no login.
+- A referência web anterior já tinha 86 s na leitura UDP. O coletor parou e a aba voltou ao login. O intervalo total de 215 s tornou a comparação automática inconclusiva. Conferir a atividade do coletor e uma referência recente antes de iniciar outra comparação. Evitar logins automáticos após uma falha. Ver [procedimento](bridge/udp/README.md).
 
 ## 2026-12-21 · Bridge Docker e UniFi Network 10.6.109
 

@@ -34,6 +34,14 @@ O pacote oficial de abril de 2022 foi aberto no Linux sem executar o instalador.
 
 **Limite de compatibilidade.** O aparelho está no build 20220531 Rel.35386, anterior às quatro imagens examinadas. A [página oficial da V5](https://www.tp-link.com/us/support/download/tl-sg108pe/v5/) inclui a V5 no utilitário de 2022 e registra mudança de protocolo no firmware 20230218 e no utilitário 1.3.13.0. A continuidade das portas UDP não garante mensagens ou sessões idênticas. Nenhuma das evidências confirma SNMP, SSH ou Telnet. Antes de migrar a bridge, comparar uma leitura autenticada de estatísticas pelo utilitário com a interface web na unidade atual, sem mudar portas ou firmware.
 
+### Ensaio de leitura na unidade de maio de 2022
+
+Em 21/12/2026, o [cliente de bancada](bridge/udp/README.md) validou a identidade e leu as tabelas de estado e estatísticas por UDP unicast. O transporte no Mac usou 29809 e aceitou respostas de 192.168.1.3 na porta 29808. O campo de quantidade de portas foi omitido na identificação. Cada tabela trouxe oito índices distintos. A leitura não usou cookies do Ardia.
+
+A primeira autenticação foi recusada e outra excedeu 3 s. Com a conta atual informada pelo proprietário e prazo de 6 s, uma sessão completou o login e as duas consultas. Os dados não isolam a causa da diferença. A primeira consulta adicional, de IGMP, expirou. Uma identificação avulsa posterior também expirou. A aba web estava na tela de login quando conferida e o coletor já havia perdido a última atualização antes da amostra UDP. Não foi determinado se as sessões interferem entre si.
+
+A leitura das 16h34min18s teve oito portas habilitadas e apenas a porta 8 com link 1000Full. Os 32 contadores ficaram nos intervalos delimitados pelas leituras web das 16h32min52s e 16h36min27s. A janela de 215 s excedeu o critério de 120 s do comparador. A coleta HTTP e os anúncios ao UniFi foram restabelecidos. Nenhum comando de alteração foi solicitado ao switch.
+
 ### Reprodução offline
 
 Na raiz do projeto, `rtk proxy sh analisar_udp.sh` usa a imagem local `tl-sg108pe-lab:protocol-jdk` e os ZIPs em `.analise`. Em outro ambiente com a imagem base `tl-sg108pe-lab:8051`, use `rtk proxy sh analisar_udp.sh --build` para instalar as ferramentas na imagem. Só a preparação da imagem requer acesso aos pacotes Debian. O contêiner que examina os arquivos usa rede desligada, usuário sem privilégios, raiz e arquivos de entrada somente para leitura e temporários descartáveis. A análise não inicia o aplicativo Windows nem envia datagramas.

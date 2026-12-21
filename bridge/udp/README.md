@@ -1,0 +1,52 @@
+# Leitura Easy Smart via UDP no Mac
+
+O cliente de bancada lê um TL-SG108PE UN V5.0, build `1.0.0 Build 20220531 Rel.35386`, em `192.168.1.3` pela interface `en0`. O endereço físico vem de `.analise/bridge/mac`, como no [coletor do Ardia](../README.md#preparar-outra-bancada-e-testar). A execução é pontual. Os contêineres continuam recebendo as amostras web.
+
+## Resultado de 21/12/2026
+
+O switch respondeu à identificação por IP e MAC e à leitura autenticada das duas tabelas. O campo de contagem da identificação estava ausente. Cada tabela continha os índices 1 a 8. A amostra passou pelo validador Go e pela conversão em tabela para o UniFi em um teste offline feito com o horário da captura. O mesmo validador rejeitou a amostra com 121 s de idade.
+
+| Origem | Hora local | Link na porta 8 | TxGoodPkt | RxGoodPkt |
+|---|---|---|---:|---:|
+| Web anterior | 16h32min52s | 1000Full | 10.588 | 97.226 |
+| UDP | 16h34min18s | 1000Full | 10.862 | 100.126 |
+| Web posterior | 16h36min27s | 1000Full | 11.143 | 103.628 |
+
+As oito portas estavam habilitadas. As portas 1 a 7 estavam sem link e com contadores zerados. Nenhuma porta registrou erros. Os 32 valores de UDP ficaram entre os das amostras web. Esse é um teste de consistência. As portas sem tráfego ainda precisam de uma carga isolada para confirmar o mapeamento físico. A coleta web precisou de nova autenticação. Os 215 s entre as leituras web deixaram a validação automática de 120 s **inconclusiva**.
+
+O pedido opcional de IGMP expirou e interrompeu as outras consultas opcionais. Uma identificação posterior também expirou. A [matriz de capacidades](../CAPACIDADES.md) distingue os controles observados na interface web dos que já foram lidos via UDP. O resultado não garante coleta contínua ou coexistência das duas sessões.
+
+## Preparação e testes offline
+
+Use Node.js 22 ou superior na raiz do projeto. Os testes usam dados artificiais.
+
+```sh
+rtk proxy npm ci --prefix bridge/udp --ignore-scripts --no-audit --no-fund
+rtk proxy npm test --prefix bridge/udp
+```
+
+## Consulta pontual
+
+Use somente na rede de gestão de confiança desta bancada. O transporte antigo do Easy Smart não oferece as garantias de uma conexão TLS moderna. A verificação de endereço, modelo e build evita enviar credenciais ao equipamento errado por engano. Ela não autentica criptograficamente o equipamento. O firmware de 2023 alterou o protocolo. [Histórico do V5](https://www.tp-link.com/us/support/download/tl-sg108pe/v5/).
+
+Para conferir a identidade sem autenticação, use `rtk proxy node bridge/udp/coletar.mjs --identificar`. Para uma amostra, escolha **uma** origem de credencial. Evite repetir logins após recusas ou expiração do tempo.
+
+- `rtk proxy node bridge/udp/coletar.mjs --janela` solicita usuário e senha em dois diálogos do macOS. Cancelar interrompe a execução.
+- `rtk proxy node bridge/udp/coletar.mjs --terminal` usa um terminal interativo e Python 3 em `/usr/bin/python3`. As duas entradas ficam ocultas.
+- `rtk proxy node bridge/udp/coletar.mjs --chaves` pede o usuário e procura a senha da conta no serviço local específico desta bancada. O nome da conta é um argumento do utilitário do macOS. A senha é capturada por um canal privado.
+
+A opção de salvar a senha atual no Mac é independente dos testes. Se desejar usá-la, substitua somente o nome de usuário no comando abaixo. Mantenha `-w` no final, sem valor, para digitar a senha no prompt do sistema. O comando não atualiza uma entrada existente. A opção `-T ""` retira a autorização automática de leitura pelo aplicativo criador.
+
+```sh
+rtk proxy /usr/bin/security add-generic-password -a 'SEU_USUARIO' -s tl-sg108pe-bridge.192.168.1.3 -T "" -w
+```
+
+Nunca inclua a senha na linha de comando, no repositório ou na configuração do Docker. Nenhum modo grava informações no switch. A saída padrão contém somente a amostra de oito portas, ou fica vazia se a leitura solicitada falhar. Os diagnósticos vão para a saída de erros.
+
+## Opções e validação
+
+- Acrescente `--comparar` para conferir uma amostra entre duas leituras automáticas do Ardia. Verifique se o coletor está ativo. A referência anterior precisa ter no máximo 50 s para deixar tempo para a seguinte. O cliente espera até 70 s pela leitura seguinte, após fechar os sockets. Somente uma comparação consistente libera o JSON em stdout. Os dados ficam em uma pasta privada `.analise/udp-*`, sem substituir `.analise/bridge/in/ports.json`.
+- Acrescente `--capacidades` para pedir IGMP, prevenção de loops, VLAN 802.1Q, recuperação e medições PoE após as estatísticas. Uma resposta ausente não equivale a um recurso desabilitado. Uma falha de transporte interrompe as consultas extras e sinaliza erro mesmo quando a amostra básica está disponível.
+- Para repetir apenas a comparação, use `rtk proxy node bridge/udp/comparar.mjs antes.json udp.json depois.json`. O comparador exige mesma revisão e firmware, oito índices únicos, estados e links iguais, tempos em ordem e janela de até 120 s. Cada contador deve estar no intervalo das duas leituras web. Decréscimos tornam o resultado inconclusivo.
+
+O [adaptador](leitura.mjs) usa [tplink-escp](https://github.com/1-TB/TPLinkSwitchLibrary) 0.3.0, uma biblioteca de terceiros. O código depende de campos internos dessa versão. Revise o transporte antes de atualizar. O adaptador desativa o envio em broadcast nos sockets da instância e fixa o destino em UDP 29808. O Mac usa 29809. A lista de operações permite apenas consultas sem valores e um login com dois campos. Comandos de gravação, troca de senha, limpeza de contadores, diagnóstico de cabo, reinício e atualização ficam fora da lista.

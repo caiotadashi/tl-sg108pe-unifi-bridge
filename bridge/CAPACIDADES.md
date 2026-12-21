@@ -2,6 +2,24 @@
 
 A unidade é um TL-SG108PE UN V5.0 com firmware 20220531. Hoje o coletor lê Port Statistics pela interface web e o painel local exibe uma amostra filtrada. O UniFi recebe o estado de um US 8 virtual. A única escrita física demonstrada foi o ciclo administrativo supervisionado da porta 3. A porta estava sem link, então o efeito sobre o encaminhamento e a alimentação continua sem medição. [Implementação e ensaio da bridge](README.md#fluxo-e-limites).
 
+## Evidência no equipamento de teste
+
+Em 21/12/2026, uma [sessão UDP direta](udp/README.md) leu estado administrativo, link, TxGoodPkt, TxBadPkt, RxGoodPkt e RxBadPkt de todas as oito portas. A bridge pode calcular pacotes por segundo e erros por intervalo a partir de amostras sucessivas, com tratamento de reinício e retorno dos contadores a zero. Essas tabelas não trazem octetos, portanto não permitem calcular Mbps. A contagem de pacotes inclui tráfego de gestão.
+
+Na sessão web do build 20220531 foram abertas as telas abaixo somente para leitura. A presença de um controle no painel não confirma o mesmo recurso no protocolo UDP ou no perfil US 8 do UniFi.
+
+| Tela observada | Informação disponível e uso na bridge |
+|---|---|
+| Port Setting, IGMP Snooping e LAG | Estado, velocidade, duplex e controle de fluxo. IGMP inclui supressão de relatórios e tabela de grupos por VLAN e portas. LAG mostra dois grupos estáticos. A consulta UDP de IGMP expirou. |
+| Port Mirror e Loop Prevention | Direção de espelhamento de entrada e saída. No momento da consulta, o espelhamento estava desativado e a prevenção de loops habilitada. Essa última seleção não indica que alguma porta tenha sido bloqueada. |
+| MTU VLAN, Port Based VLAN, 802.1Q e PVID | Modo, membros, marcação e PVID por porta. A leitura de divergências em relação ao perfil desejado é candidata a uma primeira integração. |
+| QoS Basic, Bandwidth Control e Storm Control | Modo de classificação, limites de entrada e saída em Kbps e categorias de tráfego limitadas. |
+| PoE Auto Recovery e Extend Mode | Parâmetros de detecção e recuperação. A tela avisa que o modo estendido limita a velocidade a 10 Mb/s. Não apareceu tela de consumo elétrico por porta. Os métodos de leitura de potência da biblioteca aguardam validação. |
+
+Cable Test consta no menu. Nenhum teste de cabo, alteração ou limpeza de contador foi acionado.
+
+## Prioridades de integração
+
 | Prioridade | Recurso documentado para o V5 | Bridge e painel hoje | Extensão possível e efeito no tráfego |
 |---|---|---|---|
 | 1 | PoE+ nas portas 1–4, orçamento total de 64 W e PoE Auto Recovery | Sem medição de watts, estado elétrico ou controle PoE. Campos PoE do US 8 são valores do emulador. | Exibir capacidade nominal e ler a configuração de Auto Recovery se confirmada no build. Exibir potência instantânea ou alimentação por porta somente com uma fonte confirmada. Alterar Auto Recovery pode causar ciclos de energia e indisponibilidade dos dispositivos alimentados. |
@@ -16,6 +34,6 @@ As capacidades e os limites vêm da [ficha técnica do TL-SG108PE UN V5](https:/
 
 ## Transporte e salvaguardas
 
-- A análise estática identificou UDP em quatro imagens V5 e o caminho de envio do utilitário para estatísticas e configuração de portas. O build instalado é anterior às imagens analisadas e ainda precisa de validação em sessão. As funções da matriz têm suporte UDP específico por confirmar. A TP-Link registra uma mudança de protocolo em 2023. [Evidência local](../ANALISE.md#gerenciamento-easy-smart-por-udp) e [histórico oficial do V5](https://www.tp-link.com/us/support/download/tl-sg108pe/v5/).
+- A análise estática identificou UDP em quatro imagens V5 e o caminho de envio do utilitário para estatísticas e configuração de portas. A sessão na unidade confirmou as tabelas de portas. As demais funções da matriz têm suporte UDP específico por confirmar. A TP-Link registra uma mudança de protocolo em 2023. [Evidência local](../ANALISE.md#gerenciamento-easy-smart-por-udp) e [histórico oficial do V5](https://www.tp-link.com/us/support/download/tl-sg108pe/v5/).
 - Priorizar leituras com origem e horário visíveis. Representar cada leitura indisponível como desconhecida, separando valores configurados, estados observados e o perfil virtual do UniFi. [Contrato atual do painel](README.md#fluxo-e-limites).
 - Para uma futura escrita física, confirmar a identidade e o mapeamento dos conectores, proteger o caminho de gestão e apresentar a diferença antes da confirmação. Serializar as alterações, reler o estado aplicado, verificar tráfego com uma carga isolada e preparar reversão por um caminho administrativo independente. A proteção atual da porta 8 depende do cabeamento da bancada. [Pendências da bancada](../ENGINEERING_BACKLOG.md) e [ensaio supervisionado](README.md#teste-supervisionado-da-porta-3).

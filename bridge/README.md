@@ -4,6 +4,10 @@ O [UniFi de laboratório](https://127.0.0.1:18443/manage/default/devices) adota 
 
 Por padrão a integração apenas lê o TP-Link. O [controle supervisionado](porta3.py) permite um ciclo físico na porta 3 usando a interface administrativa original. Não há controle físico das outras portas, de PoE ou de VLAN. O modelo, a versão 7.4.1, o IP Docker e o tempo de atividade exibidos no UniFi pertencem ao emulador. **Ignore o aviso de atualização do US 8.** A bridge descarta comandos de atualização e reinício.
 
+## Leitura direta das oito portas
+
+O [cliente experimental Easy Smart](udp/README.md) conseguiu ler estado, link e 32 contadores por UDP unicast no firmware de fábrica de maio de 2022. Ele é executado no Mac, separadamente dos contêineres. O ensaio não alimenta o painel nem o UniFi. A coleta web segue como fonte ativa. Consulte a [matriz de funções e evidências](CAPACIDADES.md) para distinguir os recursos do switch dos que a bridge implementa.
+
 ## Teste supervisionado da porta 3
 
 O ciclo já foi validado em 21/12/2026 e encerrado com a porta 3 habilitada. O controle físico só fica ativo durante a execução de `--cycle`. A aba dedicada do Ardia precisa estar autenticada no TL-SG108PE. Mantenha a porta 3 livre e a porta 8 como único link, a 1 Gb/s full duplex. Confira o identificador da aba no Mac antes de repetir. Na bancada foi `t361`.
